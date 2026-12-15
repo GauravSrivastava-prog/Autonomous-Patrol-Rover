@@ -724,60 +724,271 @@
   background: var(--folder-base);
 }
 
-/* Real High-Density Content Mini Spec-Sheet for <Folder /> Cards (Zero Grey Wireframe Bars) */
+/* Real High-Density Content Mini Spec-Sheet for <Folder /> Cards (Zero Overlap, Crisp Hierarchy) */
 .folder-spec-card {
-  padding: 12px;
+  padding: 15px 16px 13px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 9px;
   background: #ffffff;
-  color: #0f1117;
+  color: #0f172a;
   height: 100%;
   width: 100%;
   box-sizing: border-box;
   font-family: "Plus Jakarta Sans", var(--font-sans);
   text-align: left;
   user-select: none;
+  overflow: hidden;
+  border-radius: inherit;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.folder-spec-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .folder-spec-category {
-  font-size: 8px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: #3847ff;
   text-transform: uppercase;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .folder-spec-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: #0f1117;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
   line-height: 1.25;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 
+.folder-spec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.folder-spec-chart {
+  flex-shrink: 0;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  box-sizing: border-box;
+}
+
 .folder-spec-desc {
-  font-size: 8.5px;
-  line-height: 1.35;
-  color: #2d3242;
+  font-size: 11px;
+  line-height: 1.48;
+  color: #334155;
   font-weight: 500;
-  margin: 2px 0 0 0;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
+}
+
+.folder-spec-desc--with-chart {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .folder-spec-footer {
-  border-top: 1px solid #e5e7eb;
-  padding-top: 6px;
-  margin-top: 6px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 9px;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.folder-spec-metrics {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 8px;
+  gap: 6px;
+  font-size: 9.5px;
   font-weight: 600;
   font-family: "JetBrains Mono", monospace;
   color: #334155;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.folder-spec-metric-primary {
+  color: #2563eb;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder-spec-metric-secondary {
+  color: #475569;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.folder-readmore-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: "Plus Jakarta Sans", var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
   line-height: 1.2;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.folder-readmore-btn:hover {
+  background: #eef2ff;
+  border-color: #3847ff;
+  color: #1e3a8a;
+  box-shadow: 0 2px 6px rgba(56, 71, 255, 0.14);
+}
+
+.folder-readmore-btn:focus-visible {
+  outline: 2px solid #3847ff;
+  outline-offset: 2px;
+  background: #eef2ff;
+  border-color: #3847ff;
+}
+
+.folder-readmore-btn__arrow {
+  display: inline-flex;
+  align-items: center;
+  color: #3847ff;
+  transition: transform 160ms ease;
+}
+
+.folder-readmore-btn:hover .folder-readmore-btn__arrow {
+  transform: translateX(2px);
+}
+
+/* ── Centered 65–75% Viewport Dossier Modal with Blurred Backdrop ── */
+dialog.folder-detail-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: clamp(640px, 70vw, 1080px);
+  height: clamp(480px, 72dvh, 760px);
+  max-width: calc(100vw - 32px);
+  max-height: 86dvh;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 20px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow:
+    0 32px 96px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(56, 71, 255, 0.18);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.folder-detail-dialog {
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+dialog.folder-detail-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.folder-detail-dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@starting-style {
+  dialog.folder-detail-dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    dialog.folder-detail-dialog[open] {
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+}
+
+dialog.folder-detail-dialog::backdrop {
+  background: rgba(6, 8, 16, 0.72);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  dialog.folder-detail-dialog[open]::backdrop {
+    background: rgba(6, 8, 16, 0);
+  }
+}
+
+@media (max-width: 1024px) {
+  dialog.folder-detail-dialog {
+    width: min(82vw, 860px);
+    height: min(74dvh, 720px);
+  }
+}
+
+@media (max-width: 640px) {
+  dialog.folder-detail-dialog {
+    width: calc(100vw - 24px);
+    height: min(84dvh, 720px);
+    border-radius: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.folder-detail-dialog,
+  dialog.folder-detail-dialog::backdrop {
+    transition-duration: 90ms;
+  }
+}
+
+.folder-detail-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 /* Eliminate all skeleton placeholder lines and boxes permanently */
@@ -2318,188 +2529,186 @@ const LaserFlow = React.memo(({
     // ─────────────────────────────────────────────────────────────────────────────
     // Compact Vector SVG Charts for Folder Dossiers
     // ─────────────────────────────────────────────────────────────────────────────
-    function DatasetPieChart() {
+    function DatasetPieChart({ expanded = false }) {
       return (
-        <svg viewBox="0 0 200 90" width="100%" height="auto" style={{ display: 'block', maxHeight: '72px' }}>
-          <g transform="translate(45, 45)">
-            {/* Donut arcs: r=32, strokeWidth=13 -> C = 2 * PI * 32 ~= 201.06 */}
-            {/* Hazards 55%: length = 110.58 */}
-            <circle cx="0" cy="0" r="32" fill="none" stroke="#00e5ff" strokeWidth="13"
-              strokeDasharray="110.58 201.06" strokeDashoffset="0" transform="rotate(-90)" />
-            {/* Indoor 30%: length = 60.32 */}
-            <circle cx="0" cy="0" r="32" fill="none" stroke="#a855f7" strokeWidth="13"
-              strokeDasharray="60.32 201.06" strokeDashoffset="-110.58" transform="rotate(-90)" />
-            {/* Outdoor 15%: length = 30.16 */}
-            <circle cx="0" cy="0" r="32" fill="none" stroke="#f59e0b" strokeWidth="13"
-              strokeDasharray="30.16 201.06" strokeDashoffset="-170.9" transform="rotate(-90)" />
-            <text x="0" y="2" textAnchor="middle" dominantBaseline="middle"
-              fontSize="9" fontWeight="800" fill="#0f172a" fontFamily="var(--font-sans)">25 Cls</text>
+        <svg
+          viewBox="0 0 220 76"
+          width="100%"
+          height="auto"
+          style={{ display: 'block', maxHeight: expanded ? '140px' : '64px' }}
+          aria-label="Dataset distribution: 55% Obstacles, 30% Furniture, 15% Structures across 25 classes"
+        >
+          <g transform="translate(38, 38)">
+            {/* Donut arcs: r=25, strokeWidth=10 -> C = 2 * PI * 25 ~= 157.08 */}
+            {/* Obstacles 55%: length = 86.39 */}
+            <circle cx="0" cy="0" r="25" fill="none" stroke="#0284c7" strokeWidth="10"
+              strokeDasharray="86.39 157.08" strokeDashoffset="0" transform="rotate(-90)" />
+            {/* Furniture 30%: length = 47.12 */}
+            <circle cx="0" cy="0" r="25" fill="none" stroke="#7c3aed" strokeWidth="10"
+              strokeDasharray="47.12 157.08" strokeDashoffset="-86.39" transform="rotate(-90)" />
+            {/* Structures 15%: length = 23.56 */}
+            <circle cx="0" cy="0" r="25" fill="none" stroke="#d97706" strokeWidth="10"
+              strokeDasharray="23.56 157.08" strokeDashoffset="-133.51" transform="rotate(-90)" />
+            <text x="0" y="1" textAnchor="middle" dominantBaseline="middle"
+              fontSize="10" fontWeight="800" fill="#0f172a" fontFamily="var(--font-sans)">25 Cls</text>
           </g>
           {/* Legend */}
-          <g transform="translate(98, 18)" fontFamily="var(--font-mono)" fontSize="7.5">
-            <rect x="0" y="0" width="6" height="6" rx="1.5" fill="#00e5ff" />
-            <text x="10" y="6" fill="#0f172a" fontWeight="700">Obstacles (55%)</text>
-            
-            <rect x="0" y="22" width="6" height="6" rx="1.5" fill="#a855f7" />
-            <text x="10" y="28" fill="#0f172a" fontWeight="700">Furniture (30%)</text>
-            
-            <rect x="0" y="44" width="6" height="6" rx="1.5" fill="#f59e0b" />
-            <text x="10" y="50" fill="#0f172a" fontWeight="700">Structures (15%)</text>
+          <g transform="translate(80, 14)" fontFamily="var(--font-mono)" fontSize="9.5">
+            <rect x="0" y="0" width="7" height="7" rx="1.5" fill="#0284c7" />
+            <text x="12" y="7" fill="#0f172a" fontWeight="700">Obstacles (55%)</text>
+
+            <rect x="0" y="21" width="7" height="7" rx="1.5" fill="#7c3aed" />
+            <text x="12" y="28" fill="#0f172a" fontWeight="700">Furniture (30%)</text>
+
+            <rect x="0" y="42" width="7" height="7" rx="1.5" fill="#d97706" />
+            <text x="12" y="49" fill="#0f172a" fontWeight="700">Structures (15%)</text>
           </g>
         </svg>
       );
     }
 
-    function PipelineFlowchart() {
+    function PipelineFlowchart({ expanded = false }) {
+      const markerId = expanded ? "flow-arrow-modal" : "flow-arrow-card";
+      const gradId = expanded ? "flow-grad-modal" : "flow-grad-card";
       return (
-        <svg viewBox="0 0 300 44" width="100%" height="auto" style={{ display: 'block', maxHeight: '44px', margin: '2px 0' }}>
+        <svg
+          viewBox="0 0 300 48"
+          width="100%"
+          height="auto"
+          style={{ display: 'block', maxHeight: expanded ? '88px' : '44px' }}
+          aria-label="Real-time IPC pipeline from Webots 60Hz to FastAPI to YOLOv8 MPS to React HUD 30 FPS"
+        >
           <defs>
-            <marker id="flow-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+            <marker id={markerId} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
               <path d="M 0 0 L 6 3 L 0 6 z" fill="#0284c7" />
             </marker>
-            <linearGradient id="flow-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#f0f9ff" />
               <stop offset="100%" stopColor="#e0f2fe" />
             </linearGradient>
           </defs>
-          
+
           {/* Webots Sim */}
           <g transform="translate(2, 6)">
-            <rect width="64" height="30" rx="4" fill="url(#flow-grad)" stroke="#0284c7" strokeWidth="1" />
-            <text x="32" y="13" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#0284c7" fontFamily="var(--font-mono)">WEBOTS</text>
-            <text x="32" y="23" textAnchor="middle" fontSize="6" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">Physics 60Hz</text>
+            <rect width="65" height="36" rx="5" fill={`url(#${gradId})`} stroke="#0284c7" strokeWidth="1.2" />
+            <text x="32.5" y="16" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0369a1" fontFamily="var(--font-mono)">WEBOTS</text>
+            <text x="32.5" y="28" textAnchor="middle" fontSize="6.8" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">Physics 60Hz</text>
           </g>
-          <line x1="68" y1="21" x2="77" y2="21" stroke="#0284c7" strokeWidth="1.5" markerEnd="url(#flow-arrow)" />
+          <line x1="69" y1="24" x2="78" y2="24" stroke="#0284c7" strokeWidth="1.5" markerEnd={`url(#${markerId})`} />
 
           {/* FastAPI Bridge */}
-          <g transform="translate(79, 6)">
-            <rect width="66" height="30" rx="4" fill="#f8fafc" stroke="#64748b" strokeWidth="1" />
-            <text x="33" y="13" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#0f172a" fontFamily="var(--font-mono)">FASTAPI</text>
-            <text x="33" y="23" textAnchor="middle" fontSize="6" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">Async WS / IPC</text>
+          <g transform="translate(80, 6)">
+            <rect width="65" height="36" rx="5" fill="#ffffff" stroke="#64748b" strokeWidth="1.2" />
+            <text x="32.5" y="16" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0f172a" fontFamily="var(--font-mono)">FASTAPI</text>
+            <text x="32.5" y="28" textAnchor="middle" fontSize="6.8" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">Async WS IPC</text>
           </g>
-          <line x1="147" y1="21" x2="156" y2="21" stroke="#0284c7" strokeWidth="1.5" markerEnd="url(#flow-arrow)" />
+          <line x1="147" y1="24" x2="156" y2="24" stroke="#0284c7" strokeWidth="1.5" markerEnd={`url(#${markerId})`} />
 
           {/* YOLOv8 / MPS */}
           <g transform="translate(158, 6)">
-            <rect width="64" height="30" rx="4" fill="#f5f3ff" stroke="#a855f7" strokeWidth="1" />
-            <text x="32" y="13" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#7c3aed" fontFamily="var(--font-mono)">YOLOV8</text>
-            <text x="32" y="23" textAnchor="middle" fontSize="6" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">Apple MPS FP16</text>
+            <rect width="65" height="36" rx="5" fill="#f5f3ff" stroke="#7c3aed" strokeWidth="1.2" />
+            <text x="32.5" y="16" textAnchor="middle" fontSize="8" fontWeight="800" fill="#6d28d9" fontFamily="var(--font-mono)">YOLOV8</text>
+            <text x="32.5" y="28" textAnchor="middle" fontSize="6.8" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">MPS FP16</text>
           </g>
-          <line x1="224" y1="21" x2="233" y2="21" stroke="#0284c7" strokeWidth="1.5" markerEnd="url(#flow-arrow)" />
+          <line x1="225" y1="24" x2="234" y2="24" stroke="#0284c7" strokeWidth="1.5" markerEnd={`url(#${markerId})`} />
 
           {/* React / HUD */}
-          <g transform="translate(235, 6)">
-            <rect width="63" height="30" rx="4" fill="#ecfdf5" stroke="#10b981" strokeWidth="1" />
-            <text x="31.5" y="13" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#059669" fontFamily="var(--font-mono)">REACT HUD</text>
-            <text x="31.5" y="23" textAnchor="middle" fontSize="6" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">30 FPS Canvas</text>
+          <g transform="translate(236, 6)">
+            <rect width="62" height="36" rx="5" fill="#ecfdf5" stroke="#059669" strokeWidth="1.2" />
+            <text x="31" y="16" textAnchor="middle" fontSize="8" fontWeight="800" fill="#047857" fontFamily="var(--font-mono)">HUD</text>
+            <text x="31" y="28" textAnchor="middle" fontSize="6.8" fontWeight="600" fill="#475569" fontFamily="var(--font-sans)">30 FPS Live</text>
           </g>
         </svg>
       );
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
-    // Mini Spec-Sheet Component for <Folder /> Cards (Zero-Wireframe, Full Real Content)
+    // Spacious White Paper Spec-Sheet Component for <Folder /> Cards
     // ─────────────────────────────────────────────────────────────────────────────
-    function FolderSpecCard({ category, title, description, spec1, spec2, rawSpec, metric, specs, chart }) {
+    function FolderSpecCard({
+      category,
+      title,
+      description,
+      spec1,
+      spec2,
+      rawSpec,
+      metric,
+      specs,
+      chart,
+      onReadMore,
+      interactive = true
+    }) {
       const bottomSpec = rawSpec || metric || specs;
       return (
-        <div
-          className="folder-spec-card select-none"
-          style={{
-            padding: '12px 14px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            background: '#ffffff',
-            color: '#0f1117',
-            height: '100%',
-            width: '100%',
-            boxSizing: 'border-box',
-            fontFamily: '"Plus Jakarta Sans", var(--font-sans)',
-            textAlign: 'left',
-            borderRadius: '6px',
-            overflow: 'hidden'
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', flex: '1 1 auto', minHeight: 0 }}>
+        <article className="folder-spec-card select-none">
+          <header className="folder-spec-header">
             {category && (
-              <span
-                className="folder-spec-category"
-                style={{
-                  fontSize: '8px',
-                  fontWeight: 700,
-                  letterSpacing: '0.06em',
-                  color: '#3847ff',
-                  textTransform: 'uppercase',
-                  lineHeight: 1.2
-                }}
-              >
-                {category}
-              </span>
+              <span className="folder-spec-category">{category}</span>
             )}
             {title && (
-              <h4
-                className="folder-spec-title"
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: '#0f1117',
-                  lineHeight: 1.25,
-                  letterSpacing: '-0.015em',
-                  margin: 0
-                }}
-              >
-                {title}
-              </h4>
+              <h4 className="folder-spec-title">{title}</h4>
             )}
+          </header>
+
+          <div className="folder-spec-body">
             {chart && (
-              <div style={{ margin: '3px 0 2px 0', width: '100%' }}>
+              <div className="folder-spec-chart">
                 {chart}
               </div>
             )}
             {description && (
-              <p
-                className="folder-spec-desc"
-                style={{
-                  fontSize: '8px',
-                  lineHeight: 1.6,
-                  color: '#334155',
-                  fontWeight: 500,
-                  margin: '2px 0 0 0'
-                }}
-              >
+              <p className={`folder-spec-desc${chart ? ' folder-spec-desc--with-chart' : ''}`}>
                 {description}
               </p>
             )}
           </div>
 
-          <div
-            className="folder-spec-footer"
-            style={{
-              borderTop: '1px solid #e5e7eb',
-              paddingTop: '5px',
-              marginTop: '4px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '8px',
-              fontWeight: 600,
-              fontFamily: '"JetBrains Mono", monospace',
-              lineHeight: 1.2,
-              flexShrink: 0
-            }}
-          >
-            {bottomSpec ? (
-              <span style={{ color: '#334155' }}>{bottomSpec}</span>
-            ) : (
-              <React.Fragment>
-                <span style={{ color: '#2563eb' }}>{spec1}</span>
-                <span style={{ color: '#94a3b8' }}>•</span>
-                <span style={{ color: '#475569' }}>{spec2}</span>
-              </React.Fragment>
+          <footer className="folder-spec-footer">
+            <div className="folder-spec-metrics">
+              {bottomSpec ? (
+                <span className="folder-spec-metric-primary">{bottomSpec}</span>
+              ) : (
+                <React.Fragment>
+                  <span className="folder-spec-metric-primary">{spec1}</span>
+                  <span style={{ color: '#94a3b8', flexShrink: 0 }} aria-hidden="true">•</span>
+                  <span className="folder-spec-metric-secondary">{spec2}</span>
+                </React.Fragment>
+              )}
+            </div>
+
+            {onReadMore && (
+              <button
+                type="button"
+                className="folder-readmore-btn"
+                data-no-drag="true"
+                tabIndex={interactive ? 0 : -1}
+                onPointerDown={(e) => {
+                  if (interactive) e.stopPropagation();
+                }}
+                onMouseDown={(e) => {
+                  if (interactive) e.stopPropagation();
+                }}
+                onClick={(e) => {
+                  if (!interactive) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onReadMore();
+                }}
+              >
+                <span>
+                  Read more
+                  {title && <span className="sr-only"> about {title}</span>}
+                </span>
+                <span className="folder-readmore-btn__arrow" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8h10" />
+                    <path d="M9 4l4 4-4 4" />
+                  </svg>
+                </span>
+              </button>
             )}
-          </div>
-        </div>
+          </footer>
+        </article>
       );
     }
 
@@ -2534,8 +2743,8 @@ const FLAP_REST = [
   { x: -0.25, rise: 0.09, r: -5.5 },
   { x: 0.08, rise: 0.12, r: 1.5 }
 ];
-const SPREAD_TURN = [4, -5, 3, -6, 5, -3];
-const SPREAD_DROP = [0.03, -0.04, 0.05, -0.02, 0.04, -0.05];
+const SPREAD_TURN = [2.2, -1.8, 2.2, -3.0, 2.5, -2.0];
+const SPREAD_DROP = [0.015, -0.02, 0.015, -0.02, 0.02, -0.015];
 const DROP_TURN = [-6, 4, -3, 7, -5, 3];
 const BOOK_ANGLES = { open: -180, receive: -24, peek: -13, rest: 0 };
 const FLAP_ANGLES = { open: -64, receive: -30, peek: -15, rest: 0 };
@@ -2625,7 +2834,7 @@ const measureFolder = (book, scale, labelWidth, hasLabel, tabPosition) => {
       : tabPosition === 'center'
         ? (w - tabW) / 2
         : w - corners[1] - 5 * scale - shoulder - tabW;
-  const docW = book ? w * 0.8 : w * 0.54;
+  const docW = book ? w * 0.8 : 256;
   return {
     book,
     scale,
@@ -2640,7 +2849,7 @@ const measureFolder = (book, scale, labelWidth, hasLabel, tabPosition) => {
     frontTop,
     frontH: tabH + h - frontTop,
     docW,
-    docH: docW * (book ? 1.28 : 1.22)
+    docH: book ? docW * 1.28 : 300
   };
 };
 
@@ -3165,7 +3374,7 @@ const paintBack = (g, top, bottom, dpr) => {
   return canvas;
 };
 
-const DocumentCard = ({ category, title, description, spec1, spec2, rawSpec, metric, specs, chart }) => (
+const DocumentCard = ({ category, title, description, spec1, spec2, rawSpec, metric, specs, chart, interactive = true }) => (
   <FolderSpecCard
     category={category || "SPECIFICATION"}
     title={title || "Module"}
@@ -3174,12 +3383,15 @@ const DocumentCard = ({ category, title, description, spec1, spec2, rawSpec, met
     spec2={spec2 || "Native"}
     rawSpec={rawSpec || metric || specs}
     chart={chart}
+    interactive={interactive}
   />
 );
 
-const renderItem = item => {
-  if (isValidElement(item)) return item;
-  if (typeof item === 'string' || typeof item === 'number') return <DocumentCard title={String(item)} />;
+const renderItem = (item, interactive = true) => {
+  if (isValidElement(item)) return React.cloneElement(item, { interactive });
+  if (typeof item === 'string' || typeof item === 'number') {
+    return <DocumentCard title={String(item)} interactive={interactive} />;
+  }
   if (item && typeof item === 'object') {
     if (item.image) {
       return (
@@ -3188,7 +3400,11 @@ const renderItem = item => {
         </div>
       );
     }
-    if (item.content) return item.content;
+    if (item.content) {
+      return isValidElement(item.content)
+        ? React.cloneElement(item.content, { interactive })
+        : item.content;
+    }
     return (
       <DocumentCard
         category={item.category}
@@ -3198,10 +3414,11 @@ const renderItem = item => {
         spec2={item.spec2}
         rawSpec={item.rawSpec || item.metric || item.specs}
         chart={item.chart}
+        interactive={interactive}
       />
     );
   }
-  return <DocumentCard />;
+  return <DocumentCard interactive={interactive} />;
 };
 
 const placeBook = (rank, count, phase, layout, g) => {
@@ -3237,12 +3454,13 @@ const placeBook = (rank, count, phase, layout, g) => {
   };
 };
 
-const placeFlap = (rank, count, phase, layout, g, pointer) => {
+const placeFlap = (rank, count, phase, layout, g, pointer, availW) => {
   const rest = FLAP_REST[rank] ?? FLAP_REST[FLAP_REST.length - 1];
-  const floor = g.tabH + g.h - 5 * g.scale - g.docH / 2;
+  const restFit = (g.w * 0.56) / g.docW;
+  const floor = g.tabH + g.h - 5 * g.scale - (g.docH * restFit) / 2;
   const mid = (count - 1) / 2;
   if (phase === 'open') {
-    const lift = g.tabH - g.h * 0.02;
+    const lift = g.tabH - g.h * 0.07;
     if (layout === 'stack') {
       const strip = Math.min(30 * g.scale, (g.h * 0.62) / Math.max(1, count - 1));
       const fit = 1.04 - rank * 0.05;
@@ -3255,8 +3473,9 @@ const placeFlap = (rank, count, phase, layout, g, pointer) => {
         s: fit
       };
     }
-    const gap = 12 * g.scale;
-    const fit = Math.min(0.94, (g.w * 2.3 - gap * (count - 1)) / (count * g.docW));
+    const maxSpread = availW ? Math.min(availW, g.w * 2.98) : g.w * 2.98;
+    const gap = Math.max(8, 18 * Math.min(1, maxSpread / 800));
+    const fit = Math.min(1.0, (maxSpread - gap * (count - 1)) / (count * g.docW));
     const step = g.docW * fit + gap;
     const tidy = layout === 'row';
     return {
@@ -3270,10 +3489,10 @@ const placeFlap = (rank, count, phase, layout, g, pointer) => {
   }
   const part = phase === 'receive' ? 1.7 : phase === 'peek' ? 1.3 : 1;
   const x = g.w / 2 + rest.x * g.w * part;
-  if (phase === 'rest') return { x, y: floor - rest.rise * g.h, z: 0, r: rest.r, ry: 0, s: 1 };
+  if (phase === 'rest') return { x, y: floor - rest.rise * g.h, z: 0, r: rest.r, ry: 0, s: restFit };
   const near = phase === 'peek' && pointer != null ? Math.max(0, 1 - Math.abs(pointer - x) / (g.w * 0.32)) : 0;
   const rise = rest.rise + (phase === 'receive' ? 0.03 : 0.1);
-  return { x, y: floor - rise * g.h - near * near * g.h * 0.09, z: 0, r: rest.r * 1.6, ry: 0, s: 1 };
+  return { x, y: floor - rise * g.h - near * near * g.h * 0.09, z: 0, r: rest.r * 1.4, ry: 0, s: restFit };
 };
 
 const Folder = ({
@@ -3592,7 +3811,9 @@ const Folder = ({
     const place = (rank, inside, phase, s) => {
       if (s.g.book) return placeBook(rank, inside, phase, s.layout, s.g);
       const pointer = state.hovered ? ((state.pointerX + 1) / 2) * s.g.w : null;
-      return placeFlap(rank, inside, phase, s.layout, s.g, pointer);
+      const parentW = root.parentElement?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth - 32 : 832);
+      const availW = typeof window !== 'undefined' ? Math.min(parentW, window.innerWidth - 28) : parentW;
+      return placeFlap(rank, inside, phase, s.layout, s.g, pointer, availW);
     };
 
     const approach = (item, slot, s) => {
@@ -3720,7 +3941,7 @@ const Folder = ({
       const hovering = !drag && hover >= 0 && state.items[hover] ? state.items[hover] : null;
       const lead =
         hovering && hovering.place === 'inside' && phase === 'open' ? place(hovering.rank, inside, 'open', s) : null;
-      const focusScale = clamp(((geometry.tabH + geometry.h) * 1.18) / geometry.docH, 1.2, 2.2);
+      const focusScale = clamp(((geometry.tabH + geometry.h) * 1.18) / geometry.docH, 1.15, 1.45);
       const focusY = geometry.book ? geometry.tabH + geometry.h / 2 : geometry.tabH + geometry.h * 0.36;
 
       state.items.forEach((item, index) => {
@@ -4144,6 +4365,7 @@ const Folder = ({
 
     const onDown = event => {
       if (event.button > 0) return;
+      if (event.target.closest?.('button, a, [data-no-drag]')) return;
       state.suppressClick = false;
       const target = event.target.closest?.('[data-folder-item]');
       if (target && root.contains(target) && settingsRef.current.draggable) {
@@ -4186,6 +4408,7 @@ const Folder = ({
     };
 
     const onDocumentDown = event => {
+      if (document.querySelector('dialog[open]')) return;
       if (root.contains(event.target)) return;
       const s = settingsRef.current;
       if (state.focus >= 0) {
@@ -4197,6 +4420,7 @@ const Folder = ({
 
     const onKey = event => {
       if (event.key !== 'Escape') return;
+      if (document.querySelector('dialog[open]')) return;
       if (state.focus >= 0) {
         state.focus = -1;
         wake();
@@ -4400,17 +4624,13 @@ const Folder = ({
               }}
               className="folder-layer folder-item"
               data-folder-item={index}
-              role={interactive ? 'button' : undefined}
-              tabIndex={interactive ? 0 : -1}
-              onClick={event => onItemActivate(event, index)}
-              onKeyDown={event => {
-                if (!interactive || (event.key !== 'Enter' && event.key !== ' ')) return;
-                event.preventDefault();
-                event.stopPropagation();
-                engineRef.current?.select(index);
+              data-interactive={interactive ? 'true' : 'false'}
+              onClick={event => {
+                if (event.target.closest?.('button, a, [data-no-drag]')) return;
+                onItemActivate(event, index);
               }}
             >
-              {renderItem(item)}
+              {renderItem(item, interactive)}
             </div>
           );
         })}
@@ -4659,12 +4879,637 @@ const Folder = ({
       );
     }
 
+    // ─────────────────────────────────────────────────────────────────────────────
+    // Rich Engineering Dossier Data for Folder Cards & Expanded Modal
+    // ─────────────────────────────────────────────────────────────────────────────
+    const FOLDER_DECKS = {
+      arch: {
+        folderName: "Architecture",
+        cards: [
+          {
+            id: "arch-ipc",
+            category: "PIPELINE & RUNTIME",
+            title: "End-to-End Real-Time IPC Loop",
+            description: "Closed-loop pipeline linking 60 Hz Webots physics, FastAPI WebSockets, YOLOv8 MPS, and the live HUD under 15 ms.",
+            spec1: "Sub-15ms Loop",
+            spec2: "60 Hz Local IPC",
+            sourceFiles: ["app.py", "core_engine.py", "worlds/ai_arena.wbt"],
+            chartType: "pipeline",
+            subtitle: "Zero-cloud closed-loop runtime synchronizing rigid-body physics, asynchronous FastAPI WebSockets, local GPU perception, and live browser telemetry.",
+            kpis: [
+              { label: "Total IPC Loop", value: "< 15 ms", detail: "Zero network round-trips" },
+              { label: "Physics Step", value: "60.2 FPS", detail: "16.6 ms rigid-body tick" },
+              { label: "HUD Stream", value: "30 FPS", detail: "1280×720 MJPEG + WS" },
+              { label: "Cloud APIs", value: "0 Calls", detail: "100% local silicon" }
+            ],
+            architectureSteps: [
+              {
+                step: "01",
+                title: "Webots Rigid-Body Physics & Sensor Capture",
+                detail: "Simulates the 4m × 4m indoor laboratory arena with differential-drive wheel integration (wheel_base = 0.28 m, wheel_radius = 0.045 m), distance rays, and 640×480 RGB camera buffers."
+              },
+              {
+                step: "02",
+                title: "Asynchronous FastAPI & WebSocket Bridge",
+                detail: "app.py serves Uvicorn on 127.0.0.1:7860, exposing GET /, POST /set_mode/{mode}, /video_feed MJPEG streaming, and bidirectional ws://127.0.0.1:7860/ws telemetry."
+              },
+              {
+                step: "03",
+                title: "Multimodal Perception Thread",
+                detail: "MultimodalPerceptionEngine executes Ultralytics YOLOv8n with strict NMS (conf ≥ 0.55, IoU ≤ 0.45) alongside frontal sector gating ([-45°, +45°], ≤ 2.5 m)."
+              },
+              {
+                step: "04",
+                title: "Browser HUD & 3D Digital Twin (/vr)",
+                detail: "Streams real-time (x, y, yaw) odometry, 2D radar trails, tactile D-Pad/WASD teleop commands, and live A-Frame / Three.js scene updates."
+              }
+            ],
+            parameters: [
+              { name: "Hardware Auto-Pinning", value: "Apple MPS → CUDA → CPU", note: "detect_hardware_device() in core_engine.py" },
+              { name: "NMS Filtering", value: "conf ≥ 0.55 • IoU ≤ 0.45", note: "apply_strict_nms() deduplication" },
+              { name: "Frontal Sector Gate", value: "±45° • ≤ 2.5 m range", note: "is_in_frontal_sector() spatial filter" },
+              { name: "Drive Speed Ceiling", value: "8.00 rad/s (8.0 rad/s² slew)", note: "MAX_WHEEL_SPEED & acceleration cap" },
+              { name: "Local Bind Port", value: "http://127.0.0.1:7860", note: "Configurable via PORT env variable" },
+              { name: "Thread Sync", value: "threading.Lock on RobotState", note: "Decouples 60 Hz physics & vision workers" }
+            ],
+            pipelineFlow: [
+              "RobotController.start() spawns the 60 Hz kinematics loop (_loop) and async perception loop (_perception_loop) inside core_engine.py.",
+              "Shared state transitions (AI_PATROL, AI_CHASE, MANUAL) update safely under RobotState.lock without stalling video encoding.",
+              "FastAPI reads latest_clean_frame and pose snapshots at 30 Hz, pushing telemetry packets over WebSocket to the HUD and /vr digital twin."
+            ]
+          },
+          {
+            id: "arch-clip",
+            category: "SEMANTICS",
+            title: "The Brain: OpenAI CLIP ViT-B/32",
+            description: "Dual-encoder zero-shot vision-language resolver matching plain-English target queries against live camera crops in 512-dim cosine space.",
+            spec1: "2.6 µs Cache",
+            spec2: "Zero-Shot ViT-B/32",
+            sourceFiles: ["core_engine.py", "ml_pipeline/evaluate_clip.py", "models/clip_semantic_cache.pkl"],
+            previewImage: "./media/clip_reasoning.png",
+            subtitle: "Open-vocabulary Vision Transformer reasoning over 512-dimensional normalized embeddings so operators can command arbitrary targets in plain English.",
+            kpis: [
+              { label: "Cache Lookup", value: "2.6 µs", detail: "Pre-computed dot product" },
+              { label: "Live Prompt", value: "12.4 ms", detail: "ViT-B/32 text encoder" },
+              { label: "Vector Space", value: "512-dim", detail: "L2-normalized embeddings" },
+              { label: "Safety Gate", value: "0.65", detail: "Cosine score threshold" }
+            ],
+            architectureSteps: [
+              {
+                step: "01",
+                title: "Shared 512-Dim Multimodal Projection",
+                detail: "openai/clip-vit-base-patch32 encodes camera scenes and free-form text prompts (e.g. 'red fire extinguisher mounted on concrete wall') into unit-length 512-dim vectors."
+              },
+              {
+                step: "02",
+                title: "7-Template Prompt Engineering Matrix",
+                detail: "evaluate_clip.py averages 7 domain-specific templates ('a low-angle view of a {} from a robot camera', etc.) per target class and re-normalizes each prototype."
+              },
+              {
+                step: "03",
+                title: "Two-Tier Cache + Live Inference Resolver",
+                detail: "Known directives resolve via models/clip_semantic_cache.pkl in 2.6 µs; novel natural-language queries encode live on MPS/CUDA/CPU with local_files_only offline resilience."
+              },
+              {
+                step: "04",
+                title: "Semantic Navigation & Safety Throttling",
+                detail: "The top cosine match routes AI_CHASE toward the corresponding ArenaObject while obstacle/plant scores above 0.65 trigger a 50% semantic speed reduction."
+              }
+            ],
+            parameters: [
+              { name: "Backbone Architecture", value: "ViT-B/32 (32×32 patches)", note: "openai/clip-vit-base-patch32" },
+              { name: "Pretraining Corpus", value: "WIT (400M image-text pairs)", note: "Zero-shot open-vocabulary transfer" },
+              { name: "Ensemble Templates", value: "7 prompt variants / class", note: "PROMPT_TEMPLATES in evaluate_clip.py" },
+              { name: "Scoring Function", value: "Cosine Similarity [0.0–1.0]", note: "L2-normalized dot product + softmax/norm" },
+              { name: "Target Taxonomy", value: "6 core rover classes", note: "blue_chair, green_plant, red_cone, crate, hazard, obstacle" },
+              { name: "Stand-off Orbit", value: "0.55 m orbital lock", note: "Engaged upon target intercept" }
+            ],
+            pipelineFlow: [
+              "Operator submits a natural-language directive in the HUD, invoking controller.set_chase_prompt(prompt).",
+              "MultimodalPerceptionEngine.compute_similarity() evaluates normalized cosine scores against cached and live ViT-B/32 embeddings.",
+              "The highest-scoring target updates RobotState.target_key and target_conf, steering AI_CHASE directly to the matched object."
+            ]
+          },
+          {
+            id: "arch-kinematics",
+            category: "PHYSICS & CAMERA",
+            title: "Kinematics & Spring-Arm Chase Cam",
+            description: "Differential-drive loop pairing Dynamic Window Approach (DWA) repulsion with Ray-AABB spring-arm camera clamping so views never clip walls.",
+            spec1: "60 Hz Kinematics",
+            spec2: "Ray-AABB Clamp",
+            sourceFiles: ["core_engine.py", "worlds/ai_arena.wbt"],
+            previewImage: "./media/webots_arena_overview.png",
+            subtitle: "Pure Pursuit waypoint blending, exponential Dynamic Window Approach obstacle avoidance, and wall-safe Ray-AABB 3rd-person chase camera projection.",
+            kpis: [
+              { label: "Lookahead", value: "0.60 m", detail: "Pure Pursuit capture 0.35 m" },
+              { label: "DWA Bubble", value: "0.90 m", detail: "0.60 m proportional braking" },
+              { label: "Spring Arm", value: "0.35–1.40 m", detail: "Dynamic wall compression" },
+              { label: "AABB Clamp", value: "±1.85 m", detail: "0.15 m safety inset inside walls" }
+            ],
+            architectureSteps: [
+              {
+                step: "01",
+                title: "Pure Pursuit Lookahead Blending",
+                detail: "Within L = 0.60 m of the active patrol waypoint (0.35 m capture circle), the heading vector smoothly blends toward the next waypoint for fluid cornering."
+              },
+              {
+                step: "02",
+                title: "DWA Repulsion & Corner Escape Watchdog",
+                detail: "Blends lookahead attraction with exponential repulsion from obstacles (< 0.90 m) and walls (< 0.65 m), slew-limited at a_max = 8.0 rad/s² with an automated corner-escape routine."
+              },
+              {
+                step: "03",
+                title: "Ray-AABB Spring-Arm Containment",
+                detail: "Casts a trailing ray (-cos yaw, -sin yaw) up to 1.40 m against c_bound = ±1.85 m, compressing down to 0.35 m with a 0.36 m lateral shoulder slide and dynamic pitch (-20° to -48°)."
+              },
+              {
+                step: "04",
+                title: "Near-Plane Clipped 3D Projection",
+                detail: "_to_cam, _clip_polygon_near_plane (z_near = 0.08 m), and _project_polygon render the rover, arena floor, and calibrated obstacles without wall clipping artifacts."
+              }
+            ],
+            parameters: [
+              { name: "Wheelbase / Radius", value: "b = 0.28 m • r = 0.045 m", note: "Unicycle differential-drive integration" },
+              { name: "Open-Space Cruise", value: "8.00 rad/s", note: "Active when forward clearance ≥ 1.20 m" },
+              { name: "Camera Elevation", value: "0.75 m → 0.79 m", note: "Subtle elevation lift on wall pull-in" },
+              { name: "Near-Plane Guard", value: "z_near = 0.08 m", note: "Prevents inverted polygon projection" },
+              { name: "AI Chase Standoff", value: "0.55 m tangential orbit", note: "desired_yaw + π/2 inspection circle" },
+              { name: "Trail Buffer", value: "160 breadcrumbs", note: "Sampled every 0.06 m displacement" }
+            ],
+            pipelineFlow: [
+              "Every 16.6 ms tick, RobotController._step(dt) computes target wheel speeds (vl, vr) according to MANUAL, AI_PATROL, or AI_CHASE.",
+              "Unicycle kinematics update (rx, ry, ryaw) with solid-body obstacle pushout and ±1.85 m arena bounds.",
+              "The TPP renderer executes Ray-AABB spring-arm clamping before projecting all 3D geometry onto the 1280×720 HUD frame."
+            ]
+          }
+        ]
+      },
+      data: {
+        folderName: "Training Data",
+        cards: [
+          {
+            id: "data-corpus",
+            category: "DATA SOURCE",
+            title: "Fused 25-Class Hazard Corpus",
+            description: "Unified indoor/outdoor hazard dataset fusing Kaggle obstacle & office benchmarks across 1,240 labeled frames.",
+            spec1: "25 Classes",
+            spec2: "1,240 Frames",
+            sourceFiles: ["ml_pipeline/configs/dataset.yaml", "ml_pipeline/generate_synthetic_data.py"],
+            chartType: "dataset",
+            subtitle: "Multi-source Kaggle benchmark fusion normalized into YOLO bounding-box coordinates spanning indoor clutter, traffic hazards, and architectural boundaries.",
+            kpis: [
+              { label: "Merged Taxonomy", value: "25 Classes", detail: "Indoor & outdoor hazards" },
+              { label: "Verified Corpus", value: "1,240 Frames", detail: "Scanned & label-checked" },
+              { label: "Dataset Split", value: "80% / 20%", detail: "Train / validation stratification" },
+              { label: "Rover Classes", value: "6 Mapped", detail: "dataset.yaml target subset" }
+            ],
+            architectureSteps: [
+              {
+                step: "01",
+                title: "Multi-Corpus Benchmark Fusion",
+                detail: "Combines Kaggle Office Object Detection and Obstacle Detection datasets, unifying disparate annotation schemas into normalized YOLO [cls, xc, yc, w, h] labels."
+              },
+              {
+                step: "02",
+                title: "Balanced Category Breakdown",
+                detail: "Composition spans 55% physical Obstacles (cones, hazard boxes, path blockers), 30% indoor Furniture (chairs, crates, tables), and 15% Structures (plants, walls, fixtures)."
+              },
+              {
+                step: "03",
+                title: "Rover Arena Class Alignment",
+                detail: "ml_pipeline/configs/dataset.yaml maps core operational classes (0: blue_chair, 1: green_plant, 2: red_cone, 3: wooden_crate, 4: hazard_box, 5: obstacle) directly to Webots assets."
+              }
+            ],
+            parameters: [
+              { name: "Input Spatial Size", value: "640 × 640 px", note: "imgsz: 640 in yolov8_hyperparams.yaml" },
+              { name: "Traffic Cone Precision", value: "99.5%", note: "Tight box regression on validation batch" },
+              { name: "Chair Precision", value: "99.5%", note: "High indoor generalization score" },
+              { name: "Floor Hazard Accuracy", value: "89.3%", note: "Manholes and low-profile obstacles" },
+              { name: "Benchmark Recall", value: "88.4%", note: "All-hazard validation pass" },
+              { name: "Determinism Seed", value: "seed: 42 (deterministic)", note: "Reproducible splits & training runs" }
+            ],
+            pipelineFlow: [
+              "Source frames are verified in ./data/synthetic_raw/ and mapped through ml_pipeline/configs/dataset.yaml.",
+              "Normalized YOLO labels feed train_yolo.py for fine-tuning on COCO-pretrained yolov8n.pt.",
+              "Validated class IDs align 1:1 with ARENA_OBJECTS keys inside core_engine.py for real-time hazard avoidance."
+            ]
+          },
+          {
+            id: "data-augmentation",
+            category: "PREPROCESSING",
+            title: "Real-to-Sim Domain Randomization",
+            description: "800 core anchor frames expanded via 4× Mosaic tiling, MixUp blending, perspective warps, and HSV photometric jitter for sim-to-real invariance.",
+            spec1: "800 Anchors",
+            spec2: "Mosaic 4× + MixUp",
+            sourceFiles: ["ml_pipeline/configs/yolov8_hyperparams.yaml", "ml_pipeline/train_yolo.py"],
+            previewImage: "./media/val_batch0_pred.jpg",
+            subtitle: "Geometric and photometric domain randomization bridging real-world training photographs to Webots 3D PBR rendering and dynamic camera pitch.",
+            kpis: [
+              { label: "Anchor Pool", value: "800 Frames", detail: "Curated micro-split core" },
+              { label: "Mosaic Tiling", value: "4× (p=1.0)", detail: "Disabled last 10 epochs" },
+              { label: "MixUp + Cutout", value: "0.15 / 0.20", detail: "MixUp + random erasing" },
+              { label: "Orientation Lock", value: "flipud = 0.0", detail: "fliplr = 0.5 horizontal only" }
+            ],
+            architectureSteps: [
+              {
+                step: "01",
+                title: "4× Mosaic & MixUp Scene Synthesis",
+                detail: "Combines 4 disparate frames per sample (mosaic: 1.0) with alpha-blended MixUp (0.15) and segment copy-paste (0.10), disabling Mosaic during close_mosaic: 10 for crisp box edges."
+              },
+              {
+                step: "02",
+                title: "Kinematics-Aware Geometric Warping",
+                detail: "Injects ±10° roll (degrees: 10.0), ±10% translation, 0.5 scale gain, 2.0° shear, and 0.0005 perspective homography while keeping flipud: 0.0 because rovers never invert."
+              },
+              {
+                step: "03",
+                title: "Photometric HSV Jitter & Occlusion Cutout",
+                detail: "Perturbs Hue (0.015), Saturation (0.7), and Value/Exposure (0.4) alongside 20% random erasing (erasing: 0.20) to simulate arena glare and partial obstacle occlusion."
+              }
+            ],
+            parameters: [
+              { name: "HSV Jitter (H / S / V)", value: "0.015 / 0.7 / 0.4", note: "Handles harsh Webots lighting & glare" },
+              { name: "Geometric Roll & Shear", value: "±10.0° roll • 2.0° shear", note: "Simulates chassis tilt & floor bumps" },
+              { name: "Scale & Translation", value: "scale 0.5 • translate 0.1", note: "Multi-range distance robustness" },
+              { name: "Perspective Warp", value: "0.0005 homography", note: "Matches low bumper camera pitch" },
+              { name: "Occlusion Cutout", value: "erasing: 0.20", note: "Forces partial-view detection" },
+              { name: "Close-Mosaic Window", value: "Final 10 epochs", note: "Fine-tunes exact bounding box fit" }
+            ],
+            pipelineFlow: [
+              "yolov8_hyperparams.yaml injects real-time augmentations dynamically inside train_yolo.py during every training batch.",
+              "Disabling Mosaic in the last 10 epochs locks tight bounding boxes onto simulation-scale cones, chairs, and crates.",
+              "Resulting weights generalize seamlessly from Kaggle photos to live Webots PBR textures without retraining on sim frames."
+            ]
+          },
+          {
+            id: "data-export",
+            category: "MODEL EXPORT",
+            title: "T4 Cloud Training → M3 FP16 Export",
+            description: "Fine-tuned for 29 epochs on NVIDIA T4 (AdamW + Cosine LR) to 0.594 mAP@50, then quantized to 6.18 MB FP16 weights for Apple Silicon MPS.",
+            spec1: "0.594 mAP@50",
+            spec2: "6.18 MB FP16",
+            sourceFiles: ["ml_pipeline/train_yolo.py", "ml_pipeline/export_model.py", "models/rover_yolo_tuned.pt"],
+            previewImage: "./media/PR_curve.png",
+            subtitle: "Reproducible Google Colab T4 GPU fine-tuning with AdamW and Cosine Annealing, exported to compact 6.18 MB half-precision edge weights for Apple Silicon MPS.",
+            kpis: [
+              { label: "Held-Out mAP", value: "0.594", detail: "mAP@50 (0.466 mAP@50-95)" },
+              { label: "Model Footprint", value: "6.18 MB", detail: "Quantized FP16 checkpoint" },
+              { label: "Edge Latency", value: "3.2–4.9 ms", detail: "T4 CUDA 3.2 ms • M3 MPS 4.9 ms" },
+              { label: "Convergence", value: "29 Epochs", detail: "AdamW + Cosine LR + patience 12" }
+            ],
+            architectureSteps: [
+              {
+                step: "01",
+                title: "NVIDIA T4 Cloud Fine-Tuning",
+                detail: "Trains from COCO-pretrained yolov8n.pt with AdamW (lr0 = 0.001 → lrf = 0.01), 3.0 warmup epochs, Cosine Annealing, and focal/box loss weights (box: 7.5, cls: 0.5, dfl: 1.5)."
+              },
+              {
+                step: "02",
+                title: "Automated Benchmark & Export Pipeline",
+                detail: "ml_pipeline/export_model.py discovers best.pt, benchmarks dummy 640×640 tensor throughput, exports CoreML (.mlpackage) / ONNX FP16, and freezes models/rover_yolo_tuned.pt."
+              },
+              {
+                step: "03",
+                title: "CUDA → Apple MPS Cross-Platform Loading",
+                detail: "At startup, core_engine.py deserializes CUDA-trained weights safely onto Apple Metal Performance Shaders (MPS) with zero-overhead local execution."
+              }
+            ],
+            parameters: [
+              { name: "Optimizer & Schedule", value: "AdamW + Cosine LR", note: "momentum: 0.937, weight_decay: 0.0005" },
+              { name: "Loss Weights", value: "box 7.5 • cls 0.5 • dfl 1.5", note: "Prioritizes tight obstacle localization" },
+              { name: "Apple Silicon MPS", value: "4.9 ms (~204 FPS)", note: "FP16 half-precision Metal execution" },
+              { name: "NVIDIA T4 CUDA", value: "3.2 ms (~312 FPS)", note: "Tensor Core accelerated throughput" },
+              { name: "Early Stopping", value: "patience: 12 epochs", note: "Stopped cleanly at optimal epoch 29" },
+              { name: "Deployment Artifact", value: "models/rover_yolo_tuned.pt", note: "6.18 MB standalone local weights" }
+            ],
+            pipelineFlow: [
+              "train_yolo.py saves top validation checkpoints to ml_pipeline/runs/train/rover_yolo_run/weights/best.pt.",
+              "export_model.py validates output shapes/latency and freezes the 6.18 MB weights into models/rover_yolo_tuned.pt.",
+              "MultimodalPerceptionEngine loads rover_yolo_tuned.pt onto MPS/CUDA at launch, feeding 30+ FPS detections to the rover reflex loop."
+            ]
+          }
+        ]
+      }
+    };
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // Centered 65–75% Viewport Modal for Expanded White Paper Cards
+    // ─────────────────────────────────────────────────────────────────────────────
+    function FolderCardModal({ selection, onSelectIndex, onClose }) {
+      const dialogRef = useRef(null);
+      const bodyRef = useRef(null);
+      const [activeTab, setActiveTab] = useState("architecture");
+
+      const deck = selection ? FOLDER_DECKS[selection.deckId] : null;
+      const cards = deck ? deck.cards : [];
+      const card = deck && cards[selection.index] ? cards[selection.index] : null;
+
+      // Reset tab and scroll position when switching dossiers
+      useEffect(() => {
+        if (!card) return;
+        setActiveTab("architecture");
+        if (bodyRef.current) bodyRef.current.scrollTop = 0;
+      }, [selection?.deckId, selection?.index]);
+
+      // Native top-layer showModal(), close listener, and closedby="any" fallback
+      useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog || !card) return undefined;
+
+        if (!dialog.open) {
+          try {
+            dialog.showModal();
+          } catch {
+            dialog.setAttribute("open", "");
+          }
+        }
+
+        const handleNativeClose = () => {
+          dialog.returnValue = "";
+          onClose();
+        };
+        dialog.addEventListener("close", handleNativeClose);
+
+        // Fallback light-dismiss for browsers without native <dialog closedby="any">
+        let removeLightDismiss = null;
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+          let pressedOutside = false;
+          const isOutside = (e) => {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+          };
+          const onPointerDown = (e) => {
+            pressedOutside = isOutside(e);
+          };
+          const onPointerUp = (e) => {
+            if (pressedOutside && isOutside(e)) {
+              dialog.close();
+            }
+            pressedOutside = false;
+          };
+          dialog.addEventListener("pointerdown", onPointerDown);
+          dialog.addEventListener("pointerup", onPointerUp);
+          removeLightDismiss = () => {
+            dialog.removeEventListener("pointerdown", onPointerDown);
+            dialog.removeEventListener("pointerup", onPointerUp);
+          };
+        }
+
+        return () => {
+          dialog.removeEventListener("close", handleNativeClose);
+          if (removeLightDismiss) removeLightDismiss();
+        };
+      }, [card, onClose]);
+
+      const requestClose = useCallback(() => {
+        const dialog = dialogRef.current;
+        if (dialog && dialog.open) {
+          dialog.close();
+        } else {
+          onClose();
+        }
+      }, [onClose]);
+
+      if (!card) return null;
+
+      const total = cards.length;
+      const prevIdx = (selection.index - 1 + total) % total;
+      const nextIdx = (selection.index + 1) % total;
+
+      return (
+        <dialog
+          ref={dialogRef}
+          id="folder-card-modal"
+          closedby="any"
+          aria-labelledby="folder-modal-title"
+          className="folder-detail-dialog"
+        >
+          {/* Sticky Crisp Paper Modal Header */}
+          <header className="flex-shrink-0 px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-200 bg-white flex items-start justify-between gap-4">
+            <div className="min-w-0 flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase bg-[#3847ff]/10 text-[#3847ff] border border-[#3847ff]/20">
+                  {card.category}
+                </span>
+                <span className="text-[11px] font-mono font-semibold text-slate-500">
+                  {deck.folderName} Dossier • 0{selection.index + 1} / 0{total}
+                </span>
+              </div>
+              <h1
+                id="folder-modal-title"
+                className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug m-0"
+              >
+                {card.title}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed m-0 max-w-3xl">
+                {card.subtitle}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              autoFocus
+              onClick={requestClose}
+              aria-label="Close modal"
+              title="Close (Esc)"
+              className="flex-shrink-0 w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-600 hover:text-slate-900 flex items-center justify-center text-lg font-semibold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3847ff] focus-visible:outline-offset-2"
+            >
+              ×
+            </button>
+          </header>
+
+          {/* Scrollable Body Region */}
+          <div ref={bodyRef} className="folder-detail-body px-5 sm:px-7 py-5 bg-slate-50/70 flex flex-col gap-5">
+            {/* Highlight KPI Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {card.kpis.map((kpi, idx) => (
+                <div
+                  key={idx}
+                  className="p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-sm flex flex-col gap-0.5"
+                >
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-500">
+                    {kpi.label}
+                  </span>
+                  <span className="text-lg sm:text-xl font-extrabold font-mono text-[#3847ff] leading-tight">
+                    {kpi.value}
+                  </span>
+                  <span className="text-[11px] text-slate-600 leading-snug">
+                    {kpi.detail}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Interactive Section Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-200/70 border border-slate-200 w-fit" role="tablist" aria-label="Dossier sections">
+              {[
+                { id: "architecture", label: "Architecture Breakdown" },
+                { id: "parameters", label: "Key Parameters & Metrics" },
+                { id: "pipeline", label: "Rover Pipeline Link" }
+              ].map((tab) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3847ff] ${
+                      selected
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab Panel Content */}
+            {activeTab === "architecture" && (
+              <div className="flex flex-col gap-4" role="tabpanel">
+                {(card.chartType || card.previewImage) && (
+                  <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
+                    {card.chartType === "pipeline" && <PipelineFlowchart expanded={true} />}
+                    {card.chartType === "dataset" && <DatasetPieChart expanded={true} />}
+                    {card.previewImage && (
+                      <div className="w-full max-h-56 overflow-hidden rounded-lg border border-slate-200 bg-slate-950 flex items-center justify-center">
+                        <img
+                          src={card.previewImage}
+                          alt={card.title}
+                          className="w-full h-full max-h-56 object-contain"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {card.architectureSteps.map((item) => (
+                    <div
+                      key={item.step}
+                      className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#3847ff]/10 text-[#3847ff] font-mono text-[11px] font-bold">
+                          {item.step}
+                        </span>
+                        <h2 className="text-sm font-bold text-slate-900 m-0">
+                          {item.title}
+                        </h2>
+                      </div>
+                      <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed m-0">
+                        {item.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "parameters" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="tabpanel">
+                {card.parameters.map((param, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-col gap-1"
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      {param.name}
+                    </span>
+                    <span className="text-sm font-bold font-mono text-slate-900">
+                      {param.value}
+                    </span>
+                    <span className="text-xs text-slate-600 leading-relaxed">
+                      {param.note}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {activeTab === "pipeline" && (
+              <div className="flex flex-col gap-4" role="tabpanel">
+                <div className="rounded-xl bg-white border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col gap-3">
+                  <h2 className="text-sm font-bold text-slate-900 m-0">
+                    How This Connects to the Autonomous Patrol Rover Pipeline
+                  </h2>
+                  <ol className="flex flex-col gap-2.5 m-0 p-0 list-none">
+                    {card.pipelineFlow.map((line, idx) => (
+                      <li key={idx} className="flex items-start gap-3 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+                        <span className="mt-0.5 flex-shrink-0 w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-700 font-mono text-[11px] font-bold flex items-center justify-center">
+                          {idx + 1}
+                        </span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="rounded-xl bg-slate-900 text-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-mono text-slate-400">Linked Repository Modules</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {card.sourceFiles.map((file) => (
+                      <code
+                        key={file}
+                        className="px-2.5 py-1 rounded-md bg-white/10 text-cyan-300 font-mono text-[11px]"
+                      >
+                        {file}
+                      </code>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Modal Footer with Prev/Next Dossier Switcher & Dismiss Hint */}
+          <footer className="flex-shrink-0 px-5 sm:px-7 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSelectIndex(prevIdx)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+              >
+                ← Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectIndex(nextIdx)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+              >
+                Next →
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline text-[11px] font-mono text-slate-500">
+                Click outside or press [ESC] to close
+              </span>
+              <button
+                type="button"
+                onClick={requestClose}
+                className="px-4 py-1.5 rounded-lg bg-[#3847ff] hover:bg-[#2a38eb] text-white text-xs font-bold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3847ff] focus-visible:outline-offset-2"
+              >
+                Close
+              </button>
+            </div>
+          </footer>
+        </dialog>
+      );
+    }
+
     function ManifestoApp() {
       const [stage, setStage] = useState(0);
       const [userChoices, setUserChoices] = useState({});
       const [run, setRun] = useState(0);
       const [webgl2, setWebgl2] = useState(true);
       const [lightboxImage, setLightboxImage] = useState(null);
+      const [activeFolderCard, setActiveFolderCard] = useState(null);
+      const [archFolderOpen, setArchFolderOpen] = useState(false);
+      const [dataFolderOpen, setDataFolderOpen] = useState(false);
       const [folderSize, setFolderSize] = useState(() => (typeof window !== "undefined" && window.innerWidth < 640 ? 1.0 : 1.25));
 
       const heroCardRef = useRef(null);
@@ -4694,6 +5539,42 @@ const Folder = ({
       const openLightbox = useCallback((imgData) => {
         setLightboxImage(imgData);
       }, []);
+
+      const archItems = useMemo(() => (
+        FOLDER_DECKS.arch.cards.map((card, index) => ({
+          ...card,
+          chart: card.chartType === "pipeline" ? <PipelineFlowchart /> : undefined,
+          content: (
+            <FolderSpecCard
+              category={card.category}
+              title={card.title}
+              description={card.description}
+              spec1={card.spec1}
+              spec2={card.spec2}
+              chart={card.chartType === "pipeline" ? <PipelineFlowchart /> : undefined}
+              onReadMore={() => setActiveFolderCard({ deckId: "arch", index })}
+            />
+          )
+        }))
+      ), []);
+
+      const dataItems = useMemo(() => (
+        FOLDER_DECKS.data.cards.map((card, index) => ({
+          ...card,
+          chart: card.chartType === "dataset" ? <DatasetPieChart /> : undefined,
+          content: (
+            <FolderSpecCard
+              category={card.category}
+              title={card.title}
+              description={card.description}
+              spec1={card.spec1}
+              spec2={card.spec2}
+              chart={card.chartType === "dataset" ? <DatasetPieChart /> : undefined}
+              onReadMore={() => setActiveFolderCard({ deckId: "data", index })}
+            />
+          )
+        }))
+      ), []);
 
       useEffect(() => {
         try {
@@ -4731,7 +5612,7 @@ const Folder = ({
       // ── Global Keyboard Y/N Listener ──
       useEffect(() => {
         const handleKeyDown = (e) => {
-          if (lightboxImage) return; // Lightbox handles its own keys (Escape, +/-, 0)
+          if (lightboxImage || activeFolderCard) return; // Modals handle their own keys
           const tag = e.target.tagName.toLowerCase();
           if (tag === "input" || tag === "textarea") return;
 
@@ -4743,7 +5624,7 @@ const Folder = ({
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-      }, [stage, lightboxImage]);
+      }, [stage, lightboxImage, activeFolderCard]);
 
       // ── Part 11: Lower-Page Mouse Hover Lens Listener (Passive + rAF Gate, Zero React Rerenders) ──
       useEffect(() => {
@@ -5104,7 +5985,12 @@ const Folder = ({
                 </div>
 
                 {/* Centered Interactive Folder A */}
-                <div id="folder-arch-container" className="w-full py-6 sm:py-10 flex flex-col items-center justify-center relative min-h-[340px] folder-glow-backdrop">
+                <div
+                  id="folder-arch-container"
+                  className={`w-full flex flex-col items-center justify-center relative min-h-[340px] folder-glow-backdrop transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    archFolderOpen ? "pt-24 sm:pt-40 pb-8" : "pt-12 sm:pt-16 pb-6"
+                  }`}
+                >
                   <Folder
                     label="Architecture"
                     mode="flap"
@@ -5112,66 +5998,17 @@ const Folder = ({
                     color="#3847ff"
                     layout="spread"
                     size={folderSize}
+                    open={archFolderOpen}
+                    onOpenChange={setArchFolderOpen}
                     draggable={true}
                     zoomOnClick={true}
                     peek={true}
                     theme="dark"
-                    items={[
-                      {
-                        category: "PIPELINE & RUNTIME",
-                        title: "End-to-End Real-Time IPC Loop",
-                        description: "Real-time closed-loop edge pipeline linking Webots rigid-body physics, FastAPI async WebSocket IPC, PyTorch YOLOv8 on Apple Silicon MPS, and client-side HUD at sub-15ms latency.",
-                        spec1: "Sub-15ms Latency",
-                        spec2: "60 FPS Local IPC",
-                        chart: <PipelineFlowchart />,
-                        content: (
-                          <FolderSpecCard
-                            category="PIPELINE & RUNTIME"
-                            title="End-to-End Real-Time IPC Loop"
-                            description="Real-time closed-loop edge pipeline linking Webots rigid-body physics, FastAPI async WebSocket IPC, PyTorch YOLOv8 on Apple Silicon MPS, and client-side HUD at sub-15ms latency."
-                            spec1="Sub-15ms Latency"
-                            spec2="60 FPS Local IPC"
-                            chart={<PipelineFlowchart />}
-                          />
-                        )
-                      },
-                      {
-                        category: "SEMANTICS",
-                        title: "The Brain: OpenAI CLIP ViT-B/32",
-                        description: "Dual-encoder zero-shot classification evaluating 512-dimensional multimodal embeddings against plain-English prompts in 2.6µs cached lookup time, eliminating fixed-vocabulary limitations.",
-                        spec1: "2.6 µs Cache",
-                        spec2: "Zero-Shot ViT-B/32",
-                        content: (
-                          <FolderSpecCard
-                            category="SEMANTICS"
-                            title="The Brain: OpenAI CLIP ViT-B/32"
-                            description="Dual-encoder zero-shot classification evaluating 512-dimensional multimodal embeddings against plain-English prompts in 2.6µs cached lookup time, eliminating fixed-vocabulary limitations."
-                            spec1="2.6 µs Cache"
-                            spec2="Zero-Shot ViT-B/32"
-                          />
-                        )
-                      },
-                      {
-                        category: "PHYSICS & CAMERA",
-                        title: "Kinematics & Spring-Arm Chase Cam",
-                        description: "Real-time 60Hz Webots differential drive simulation with Dynamic Window Approach (DWA) obstacle avoidance and Ray-AABB spring-arm camera containment preventing wall clipping.",
-                        spec1: "60 Hz Rigid-Body",
-                        spec2: "Ray-AABB Spring-Arm",
-                        content: (
-                          <FolderSpecCard
-                            category="PHYSICS & CAMERA"
-                            title="Kinematics & Spring-Arm Chase Cam"
-                            description="Real-time 60Hz Webots differential drive simulation with Dynamic Window Approach (DWA) obstacle avoidance and Ray-AABB spring-arm camera containment preventing wall clipping."
-                            spec1="60 Hz Rigid-Body"
-                            spec2="Ray-AABB Spring-Arm"
-                          />
-                        )
-                      }
-                    ]}
+                    items={archItems}
                   />
-                  <p className="mt-5 text-xs text-slate-400 font-sans tracking-wide flex items-center gap-2">
+                  <p className="mt-6 text-xs text-slate-400 font-sans tracking-wide flex items-center gap-2">
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                    Click to open • Drag cards out • Click any card to zoom
+                    Click folder to open • Drag cards out • Click Read more for full technical specs
                   </p>
                 </div>
 
@@ -5249,8 +6086,13 @@ const Folder = ({
                   </p>
                 </div>
 
-                {/* Centered Interactive Folder B (Glass Variant) */}
-                <div id="folder-data-container" className="w-full py-6 sm:py-10 flex flex-col items-center justify-center relative min-h-[340px] folder-glow-backdrop">
+                {/* Centered Interactive Folder B */}
+                <div
+                  id="folder-data-container"
+                  className={`w-full flex flex-col items-center justify-center relative min-h-[340px] folder-glow-backdrop transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    dataFolderOpen ? "pt-24 sm:pt-40 pb-8" : "pt-12 sm:pt-16 pb-6"
+                  }`}
+                >
                   <Folder
                     label="Training Data"
                     mode="flap"
@@ -5258,66 +6100,17 @@ const Folder = ({
                     color="#3847ff"
                     layout="spread"
                     size={folderSize}
+                    open={dataFolderOpen}
+                    onOpenChange={setDataFolderOpen}
                     draggable={true}
                     zoomOnClick={true}
                     peek={true}
                     theme="dark"
-                    items={[
-                      {
-                        category: "DATA SOURCE",
-                        title: "Fused 25-Class Hazard Corpus",
-                        description: "Unified indoor/outdoor hazard benchmarks merged from public Kaggle corpora across 1,240 labeled frames into an 80/20 train-validation split spanning dynamic obstacles, office furniture, and outdoor architecture.",
-                        spec1: "25 Classes",
-                        spec2: "1,240 Frames (80/20)",
-                        chart: <DatasetPieChart />,
-                        content: (
-                          <FolderSpecCard
-                            category="DATA SOURCE"
-                            title="Fused 25-Class Hazard Corpus"
-                            description="Unified indoor/outdoor hazard benchmarks merged from public Kaggle corpora across 1,240 labeled frames into an 80/20 train-validation split spanning dynamic obstacles, office furniture, and outdoor architecture."
-                            spec1="25 Classes"
-                            spec2="1,240 Frames (80/20)"
-                            chart={<DatasetPieChart />}
-                          />
-                        )
-                      },
-                      {
-                        category: "PREPROCESSING",
-                        title: "Real-to-Sim Domain Randomization",
-                        description: "Curated 800 core anchor frames expanded via 4x Mosaic tiling, MixUp blending, random perspective homography warps, and HSV photometric jitter to guarantee sim-to-real invariance.",
-                        spec1: "800 Anchor Frames",
-                        spec2: "Mosaic 4x + MixUp",
-                        content: (
-                          <FolderSpecCard
-                            category="PREPROCESSING"
-                            title="Real-to-Sim Domain Randomization"
-                            description="Curated 800 core anchor frames expanded via 4x Mosaic tiling, MixUp blending, random perspective homography warps, and HSV photometric jitter to guarantee sim-to-real invariance."
-                            spec1="800 Anchor Frames"
-                            spec2="Mosaic 4x + MixUp"
-                          />
-                        )
-                      },
-                      {
-                        category: "QUANTIZATION & DEPLOYMENT",
-                        title: "T4 Cloud Training → M3 FP16 Export",
-                        description: "29 epochs on an NVIDIA T4 GPU in Google Colab reaching 0.594 mAP@50 with Cosine Annealing, quantized to 6.18 MB half-precision (FP16) ONNX/PyTorch MPS weights running natively on Apple Silicon.",
-                        spec1: "0.594 mAP@50",
-                        spec2: "6.18 MB FP16 MPS",
-                        content: (
-                          <FolderSpecCard
-                            category="QUANTIZATION & DEPLOYMENT"
-                            title="T4 Cloud Training → M3 FP16 Export"
-                            description="29 epochs on an NVIDIA T4 GPU in Google Colab reaching 0.594 mAP@50 with Cosine Annealing, quantized to 6.18 MB half-precision (FP16) ONNX/PyTorch MPS weights running natively on Apple Silicon."
-                            spec1="0.594 mAP@50"
-                            spec2="6.18 MB FP16 MPS"
-                          />
-                        )
-                      }
-                    ]}
+                    items={dataItems}
                   />
-                  <p className="mt-5 text-xs text-slate-400 font-sans tracking-wide flex items-center gap-2">
+                  <p className="mt-6 text-xs text-slate-400 font-sans tracking-wide flex items-center gap-2">
                     <span className="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                    Click to open • Drag cards out • Click any card to zoom
+                    Click folder to open • Drag cards out • Click Read more for full technical specs
                   </p>
                 </div>
 
@@ -5591,6 +6384,17 @@ const Folder = ({
             <InteractiveLightbox
               image={lightboxImage}
               onClose={() => setLightboxImage(null)}
+            />
+          )}
+
+          {/* Centered 65–75% Viewport Folder Card Dossier Modal */}
+          {activeFolderCard && (
+            <FolderCardModal
+              selection={activeFolderCard}
+              onSelectIndex={(index) =>
+                setActiveFolderCard((prev) => (prev ? { ...prev, index } : null))
+              }
+              onClose={() => setActiveFolderCard(null)}
             />
           )}
         </div>
