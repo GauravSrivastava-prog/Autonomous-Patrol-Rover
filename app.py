@@ -12,6 +12,7 @@ Architecture:
 
 import os
 import sys
+import re
 import time
 import asyncio
 import logging
@@ -20,6 +21,12 @@ import argparse
 import threading
 import webbrowser
 import socket
+import platform
+import getpass
+import shutil
+import subprocess
+import importlib.util
+from contextlib import asynccontextmanager
 from typing import Optional, Dict, Any, List
 
 # Suppress urllib3, OpenSSL, and runtime warnings
@@ -34,39 +41,148 @@ except Exception:
 for _log in ("uvicorn", "uvicorn.error", "uvicorn.access", "transformers", "ultralytics", "torch"):
     logging.getLogger(_log).setLevel(logging.ERROR)
 
-import torch
-from fastapi import FastAPI, Response, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
-import uvicorn
-
-from core_engine import RobotController, ControlMode, ARENA_OBJECTS
-
 PORT = int(os.environ.get("PORT", 7860))
+GITHUB_REPO_URL = "https://github.com/GauravSrivastava-prog/Autonomous-Patrol-Rover.git"
+VERCEL_MANIFESTO_URL = "https://autonomous-patrol-rover.vercel.app"
+
+CORE_PIP_PACKAGES = [
+    "fastapi",
+    '"uvicorn[standard]"',
+    "opencv-python-headless",
+    '"numpy>=1.26.0,<2.0.0"',
+    "pillow",
+    "websockets",
+]
+ML_PIP_PACKAGES = ["torch", "torchvision", "ultralytics", "transformers"]
+
+def configure_stdio():
+    """Ensures UTF-8 safe and line-buffered stdout/stderr across macOS, Linux, and Windows."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+        except Exception:
+            pass
+    if os.name == "nt":
+        try:
+            import ctypes
+            kernel32 = ctypes.windll.kernel32
+            for std_handle_id in (-11, -12):  # STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+                handle = kernel32.GetStdHandle(std_handle_id)
+                mode = ctypes.c_uint32()
+                if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+                    kernel32.SetConsoleMode(handle, mode.value | 0x0004)
+        except Exception:
+            pass
+
+def check_runtime_dependencies() -> Dict[str, List[str]]:
+    """Checks installed core web/vision packages and optional heavy ML packages without importing them."""
+    core_checks = [
+        ("fastapi", "fastapi"),
+        ("uvicorn", "uvicorn"),
+        ("cv2", "opencv-python-headless"),
+        ("numpy", "numpy"),
+        ("PIL", "pillow"),
+        ("websockets", "websockets"),
+    ]
+    ml_checks = [
+        ("torch", "torch"),
+        ("ultralytics", "ultralytics"),
+        ("transformers", "transformers"),
+    ]
+    missing_core = [pkg for mod, pkg in core_checks if importlib.util.find_spec(mod) is None]
+    missing_ml = [pkg for mod, pkg in ml_checks if importlib.util.find_spec(mod) is None]
+    return {"missing_core": missing_core, "missing_ml": missing_ml}
+
+def build_setup_command(include_core: bool = False) -> str:
+    """Returns the OS-appropriate dependency installation command for the current interpreter."""
+    pkgs = (CORE_PIP_PACKAGES + ML_PIP_PACKAGES) if include_core else list(ML_PIP_PACKAGES)
+    pkg_str = " ".join(pkgs)
+    if shutil.which("uv"):
+        return f'uv pip install --python "{sys.executable}" {pkg_str}'
+    return f'"{sys.executable}" -m pip install --upgrade {pkg_str}'
+
+def open_macos_terminal_tab(command: str) -> bool:
+    """Safely opens a new Terminal.app tab/window on macOS to execute Command 2."""
+    if sys.platform != "darwin":
+        return False
+    if not shutil.which("osascript"):
+        return False
+    escaped = command.replace("\\", "\\\\").replace('"', '\\"')
+    try:
+        subprocess.run(
+            [
+                "osascript",
+                "-e", 'tell application "Terminal"',
+                "-e", "activate",
+                "-e", f'do script "{escaped}"',
+                "-e", "end tell",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+            check=False,
+        )
+        return True
+    except Exception:
+        return False
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 1. Initialize Robotics Engine (30Hz Background Physics & 3D HD Rendering)
+# 1. Lazy Robotics Controller Manager (Zero Import-Time Side Effects)
 # ──────────────────────────────────────────────────────────────────────────────
-controller = RobotController()
-controller.start()
+controller: Optional[Any] = None
+_controller_lock = threading.Lock()
+
+def get_controller():
+    """Instantiates and starts RobotController once on demand (never at import time)."""
+    global controller
+    if controller is None:
+        with _controller_lock:
+            if controller is None:
+                from core_engine import RobotController
+                ctrl = RobotController()
+                ctrl.start()
+                controller = ctrl
+    return controller
+
+try:
+    from fastapi import FastAPI, Response, Request, WebSocket, WebSocketDisconnect
+    from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, FileResponse, RedirectResponse
+    from fastapi.staticfiles import StaticFiles
+    from fastapi.middleware.cors import CORSMiddleware
+    _WEB_FRAMEWORK_AVAILABLE = True
+except ImportError:
+    _WEB_FRAMEWORK_AVAILABLE = False
+
+@asynccontextmanager
+async def _app_lifespan(_app):
+    ctrl = get_controller()
+    try:
+        yield
+    finally:
+        if ctrl is not None:
+            ctrl.stop()
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 2. FastAPI Application Setup & Streaming Routes
 # ──────────────────────────────────────────────────────────────────────────────
-api = FastAPI(
-    title="Autonomous Patrol Rover — GTA Mission Deck",
-    description="Local-First 3D Robotics Platform with Hardware-Accelerated Multimodal Vision",
-    version="2.0.0"
-)
+if _WEB_FRAMEWORK_AVAILABLE:
+    api = FastAPI(
+        title="Autonomous Patrol Rover — GTA Mission Deck",
+        description="Local-First 3D Robotics Platform with Hardware-Accelerated Multimodal Vision",
+        version="2.0.0",
+        lifespan=_app_lifespan,
+    )
 
-api.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    api.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    api = None
 
 # ── Clean Tabular Runtime Event Logger ──
 LOG_CYAN = "\033[36m"
@@ -97,15 +213,13 @@ _last_logged_category = None
 def log_runtime_event(category: str, method: str, route: str, status: int = 200, latency_ms: float = 0.0):
     """
     Formats runtime request/teleop/mode logs into a clean, aligned, tabular layout
-    with clear columns:
-      [Timestamp]   [Category]   Method   Endpoint/Route   Status   (Latency)
-    and adds vertical spacing between distinct event categories for clear live demo visibility.
+    with explicit flushing so output streams immediately across terminals and pipes.
     """
     global _last_logged_category
 
     # Add vertical spacing between distinct event types
     if _last_logged_category is not None and _last_logged_category != category:
-        print()
+        print(flush=True)
     _last_logged_category = category
 
     ts_raw = f"[{time.strftime('%H:%M:%S')}]"
@@ -131,221 +245,228 @@ def log_runtime_event(category: str, method: str, route: str, status: int = 200,
     lat_raw = f"({latency_ms:.1f}ms)"
     lat_str = f"{LOG_DIM}{lat_raw}{LOG_RESET}"
 
-    print(f"  {ts_str}   {cat_str}   {method_str}   {route_str}   {status_str}   {lat_str}")
+    print(f"  {ts_str}   {cat_str}   {method_str}   {route_str}   {status_str}   {lat_str}", flush=True)
 
-# ── Homebrew-Style Fancy Telemetry Middleware ──
-@api.middleware("http")
-async def homebrew_telemetry_logger(request: Request, call_next):
-    path = request.url.path
-    method = request.method
+if _WEB_FRAMEWORK_AVAILABLE:
+    # ── Unbuffered HTTP Telemetry Middleware ──
+    @api.middleware("http")
+    async def homebrew_telemetry_logger(request: Request, call_next):
+        path = request.url.path
+        method = request.method
 
-    # Skip continuous MJPEG video feeds and high-frequency sensor polling
-    skip_prefixes = ("/video_feed", "/depth_feed", "/telemetry", "/mission_logs", "/video_frame", "/depth_frame", "/favicon.ico")
-    if any(path.startswith(sp) for sp in skip_prefixes):
-        return await call_next(request)
+        # Skip continuous MJPEG video feeds and high-frequency sensor polling
+        skip_prefixes = ("/video_feed", "/depth_feed", "/telemetry", "/mission_logs", "/video_frame", "/depth_frame", "/favicon.ico")
+        if any(path.startswith(sp) for sp in skip_prefixes):
+            return await call_next(request)
 
-    prompt_param = request.query_params.get("prompt")
-    query_str = f"?prompt={prompt_param}" if prompt_param else ""
-    t0 = time.perf_counter()
-    response = await call_next(request)
-    latency_ms = (time.perf_counter() - t0) * 1000.0
-    status = response.status_code
+        prompt_param = request.query_params.get("prompt")
+        query_str = f"?prompt={prompt_param}" if prompt_param else ""
+        t0 = time.perf_counter()
+        response = await call_next(request)
+        latency_ms = (time.perf_counter() - t0) * 1000.0
+        status = response.status_code
 
-    cat = "HTTP"
-    if path.startswith("/manual"):
-        cat = "TELEOP"
-    elif path.startswith("/set_target"):
-        cat = "VLM"
-    elif path.startswith("/set_mode"):
-        cat = "MODE"
-    elif path.startswith("/set_view"):
-        cat = "VIEW"
-    elif path.startswith("/reset"):
-        cat = "RESET"
-    elif path == "/landing":
-        cat = "MANIFESTO"
-    elif path in ("/", "/dashboard"):
-        cat = "MISSION"
+        cat = "HTTP"
+        if path.startswith("/manual"):
+            cat = "TELEOP"
+        elif path.startswith("/set_target"):
+            cat = "VLM"
+        elif path.startswith("/set_mode"):
+            cat = "MODE"
+        elif path.startswith("/set_view"):
+            cat = "VIEW"
+        elif path.startswith("/reset"):
+            cat = "RESET"
+        elif path == "/landing":
+            cat = "MANIFESTO"
+        elif path in ("/", "/dashboard"):
+            cat = "MISSION"
 
-    route_text = f"{path}{query_str}"
-    log_runtime_event(cat, method, route_text, status, latency_ms)
-    return response
+        route_text = f"{path}{query_str}"
+        log_runtime_event(cat, method, route_text, status, latency_ms)
+        return response
 
-# ── 30 FPS MJPEG Stream Generators (Async & RFC-Compliant WebKit-Safe) ──
-async def stream_mjpeg(feed_fn):
-    """
-    Generates continuous RFC-compliant multipart/x-mixed-replace MJPEG stream at ~30 FPS.
-    Uses async sleep to eliminate AnyIO thread-pool starvation, and provides explicit
-    Content-Length headers and proper CRLF boundary delimiters for deterministic WebKit/Safari decoding.
-    """
-    while True:
-        data = feed_fn()
-        if data:
-            header = (
-                b"\r\n--frame\r\n"
-                b"Content-Type: image/jpeg\r\n"
-                b"Content-Length: " + str(len(data)).encode("ascii") + b"\r\n\r\n"
-            )
-            yield header + data + b"\r\n"
-        await asyncio.sleep(0.033)
-
-@api.get("/video_feed")
-async def video_feed():
-    return StreamingResponse(
-        stream_mjpeg(lambda: controller.latest_rgb),
-        media_type="multipart/x-mixed-replace; boundary=frame",
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
-    )
-
-@api.get("/depth_feed")
-async def depth_feed():
-    return StreamingResponse(
-        stream_mjpeg(lambda: controller.latest_depth),
-        media_type="multipart/x-mixed-replace; boundary=frame",
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
-    )
-
-# ── Snapshot Endpoints ──
-@api.get("/video_frame.jpg")
-def get_video_frame():
-    return Response(content=controller.latest_rgb, media_type="image/jpeg")
-
-@api.get("/depth_frame.jpg")
-def get_depth_frame():
-    return Response(content=controller.latest_depth, media_type="image/jpeg")
-
-# ── REST Control & Telemetry APIs ──
-@api.get("/telemetry")
-def get_telemetry():
-    return controller.get_telemetry()
-
-@api.post("/set_mode/{mode}")
-def set_mode(mode: str):
-    try:
-        m = mode.upper()
-        controller.set_mode(ControlMode(m))
-        return {"status": "ok", "mode": m}
-    except ValueError:
-        return JSONResponse({"status": "error", "message": f"Invalid mode: {mode}"}, status_code=400)
-
-@api.post("/set_view/{view}")
-def set_view(view: str):
-    v = view.upper()
-    controller.set_view_mode(v)
-    return {"status": "ok", "view": v}
-
-@api.post("/manual/{cmd}")
-def manual_move(cmd: str):
-    c = cmd.upper()
-    controller.set_manual(c)
-    return {"status": "ok", "cmd": c}
-
-@api.post("/set_target")
-async def set_target(request: Request, prompt: Optional[str] = None):
-    p = prompt
-    if not p:
-        try:
-            body = await request.json()
-            p = body.get("prompt", "")
-        except Exception:
-            pass
-    if p:
-        controller.set_chase_prompt(p)
-    return {"status": "ok", "prompt": p}
-
-@api.post("/reset")
-def reset_rover():
-    controller.reset_teleport()
-    return {"status": "ok"}
-
-@api.get("/mission_logs")
-def get_mission_logs():
-    return {
-        "status": "ok",
-        "logs": f"[{time.strftime('%H:%M:%S')}] {controller.state.status_text}",
-        "total": 1,
-    }
-
-# ── WebSocket Real-Time Bridge (30Hz Telemetry & Action Streaming) ──
-class ConnectionManager:
-    """Manages active WebSocket connections for low-latency telemetry broadcasting."""
-    def __init__(self):
-        self.active_connections: List[WebSocket] = []
-
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
-
-    def disconnect(self, websocket: WebSocket):
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
-
-    async def broadcast(self, data: dict):
-        dead = []
-        for connection in self.active_connections:
-            try:
-                await connection.send_json(data)
-            except Exception:
-                dead.append(connection)
-        for d in dead:
-            if d in self.active_connections:
-                self.active_connections.remove(d)
-
-ws_manager = ConnectionManager()
-
-@api.websocket("/ws")
-async def websocket_telemetry(websocket: WebSocket):
-    """
-    Bi-directional 30Hz WebSocket stream:
-    - Streams live kinematics, YOLO bounding boxes, and VLM similarity scores to HUD.
-    - Receives real-time operator commands (SET_MODE, MANUAL, SET_TARGET, SET_VIEW, RESET).
-    """
-    await ws_manager.connect(websocket)
-    log_runtime_event("STREAM", "WS", "/ws (client connected)", 200, 0.1)
-    try:
+    # ── 30 FPS MJPEG Stream Generators (Async & RFC-Compliant WebKit-Safe) ──
+    async def stream_mjpeg(feed_fn):
+        """
+        Generates continuous RFC-compliant multipart/x-mixed-replace MJPEG stream at ~30 FPS.
+        Uses async sleep to eliminate AnyIO thread-pool starvation, and provides explicit
+        Content-Length headers and proper CRLF boundary delimiters for deterministic WebKit/Safari decoding.
+        """
         while True:
-            # 1. Non-blocking check for client actions (33ms timeout ~ 30Hz)
-            try:
-                msg = await asyncio.wait_for(websocket.receive_json(), timeout=0.033)
-                action = msg.get("action", "")
-                t0 = time.perf_counter()
-                if action == "SET_MODE":
-                    m = msg.get("mode", "AI_PATROL").upper()
-                    try:
-                        controller.set_mode(ControlMode(m))
-                        lat = (time.perf_counter() - t0) * 1000.0
-                        log_runtime_event("MODE", "WS", f"SET_MODE {m}", 200, lat)
-                    except ValueError:
-                        pass
-                elif action == "MANUAL":
-                    cmd = msg.get("cmd", "STOP").upper()
-                    controller.set_manual(cmd)
-                    lat = (time.perf_counter() - t0) * 1000.0
-                    if cmd != "STOP":
-                        log_runtime_event("TELEOP", "WS", f"MANUAL {cmd}", 200, lat)
-                elif action == "SET_TARGET":
-                    p = msg.get("prompt", "")
-                    if p:
-                        controller.set_chase_prompt(p)
-                        lat = (time.perf_counter() - t0) * 1000.0
-                        log_runtime_event("VLM", "WS", f'SET_TARGET "{p}"', 200, lat)
-                elif action == "SET_VIEW":
-                    v = msg.get("view", "TPP").upper()
-                    controller.set_view_mode(v)
-                    lat = (time.perf_counter() - t0) * 1000.0
-                    log_runtime_event("VIEW", "WS", f"SET_VIEW {v}", 200, lat)
-                elif action == "RESET":
-                    controller.reset_teleport()
-                    lat = (time.perf_counter() - t0) * 1000.0
-                    log_runtime_event("RESET", "WS", "RESET (0,0)", 200, lat)
-            except asyncio.TimeoutError:
-                pass
+            data = feed_fn()
+            if data:
+                header = (
+                    b"\r\n--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    b"Content-Length: " + str(len(data)).encode("ascii") + b"\r\n\r\n"
+                )
+                yield header + data + b"\r\n"
+            await asyncio.sleep(0.033)
 
-            # 2. Push real-time telemetry packet to client
-            telemetry = controller.get_telemetry()
-            await websocket.send_json(telemetry)
-    except (WebSocketDisconnect, Exception):
-        ws_manager.disconnect(websocket)
+    @api.get("/video_feed")
+    async def video_feed():
+        ctrl = get_controller()
+        return StreamingResponse(
+            stream_mjpeg(lambda: ctrl.latest_rgb),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
+        )
+
+    @api.get("/depth_feed")
+    async def depth_feed():
+        ctrl = get_controller()
+        return StreamingResponse(
+            stream_mjpeg(lambda: ctrl.latest_depth),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
+        )
+
+    # ── Snapshot Endpoints ──
+    @api.get("/video_frame.jpg")
+    def get_video_frame():
+        return Response(content=get_controller().latest_rgb, media_type="image/jpeg")
+
+    @api.get("/depth_frame.jpg")
+    def get_depth_frame():
+        return Response(content=get_controller().latest_depth, media_type="image/jpeg")
+
+    # ── REST Control & Telemetry APIs ──
+    @api.get("/telemetry")
+    def get_telemetry():
+        return get_controller().get_telemetry()
+
+    @api.post("/set_mode/{mode}")
+    def set_mode(mode: str):
+        from core_engine import ControlMode
+        try:
+            m = mode.upper()
+            get_controller().set_mode(ControlMode(m))
+            return {"status": "ok", "mode": m}
+        except ValueError:
+            return JSONResponse({"status": "error", "message": f"Invalid mode: {mode}"}, status_code=400)
+
+    @api.post("/set_view/{view}")
+    def set_view(view: str):
+        v = view.upper()
+        get_controller().set_view_mode(v)
+        return {"status": "ok", "view": v}
+
+    @api.post("/manual/{cmd}")
+    def manual_move(cmd: str):
+        c = cmd.upper()
+        get_controller().set_manual(c)
+        return {"status": "ok", "cmd": c}
+
+    @api.post("/set_target")
+    async def set_target(request: Request, prompt: Optional[str] = None):
+        p = prompt
+        if not p:
+            try:
+                body = await request.json()
+                p = body.get("prompt", "")
+            except Exception:
+                pass
+        if p:
+            get_controller().set_chase_prompt(p)
+        return {"status": "ok", "prompt": p}
+
+    @api.post("/reset")
+    def reset_rover():
+        get_controller().reset_teleport()
+        return {"status": "ok"}
+
+    @api.get("/mission_logs")
+    def get_mission_logs():
+        ctrl = get_controller()
+        return {
+            "status": "ok",
+            "logs": f"[{time.strftime('%H:%M:%S')}] {ctrl.state.status_text}",
+            "total": 1,
+        }
+
+    # ── WebSocket Real-Time Bridge (30Hz Telemetry & Action Streaming) ──
+    class ConnectionManager:
+        """Manages active WebSocket connections for low-latency telemetry broadcasting."""
+        def __init__(self):
+            self.active_connections: List[WebSocket] = []
+
+        async def connect(self, websocket: WebSocket):
+            await websocket.accept()
+            self.active_connections.append(websocket)
+
+        def disconnect(self, websocket: WebSocket):
+            if websocket in self.active_connections:
+                self.active_connections.remove(websocket)
+
+        async def broadcast(self, data: dict):
+            dead = []
+            for connection in self.active_connections:
+                try:
+                    await connection.send_json(data)
+                except Exception:
+                    dead.append(connection)
+            for d in dead:
+                if d in self.active_connections:
+                    self.active_connections.remove(d)
+
+    ws_manager = ConnectionManager()
+
+    @api.websocket("/ws")
+    async def websocket_telemetry(websocket: WebSocket):
+        """
+        Bi-directional 30Hz WebSocket stream:
+        - Streams live kinematics, YOLO bounding boxes, and VLM similarity scores to HUD.
+        - Receives real-time operator commands (SET_MODE, MANUAL, SET_TARGET, SET_VIEW, RESET).
+        """
+        from core_engine import ControlMode
+        ctrl = get_controller()
+        await ws_manager.connect(websocket)
+        log_runtime_event("STREAM", "WS", "/ws (client connected)", 200, 0.1)
+        try:
+            while True:
+                # 1. Non-blocking check for client actions (33ms timeout ~ 30Hz)
+                try:
+                    msg = await asyncio.wait_for(websocket.receive_json(), timeout=0.033)
+                    action = msg.get("action", "")
+                    t0 = time.perf_counter()
+                    if action == "SET_MODE":
+                        m = msg.get("mode", "AI_PATROL").upper()
+                        try:
+                            ctrl.set_mode(ControlMode(m))
+                            lat = (time.perf_counter() - t0) * 1000.0
+                            log_runtime_event("MODE", "WS", f"SET_MODE {m}", 200, lat)
+                        except ValueError:
+                            pass
+                    elif action == "MANUAL":
+                        cmd = msg.get("cmd", "STOP").upper()
+                        ctrl.set_manual(cmd)
+                        lat = (time.perf_counter() - t0) * 1000.0
+                        if cmd != "STOP":
+                            log_runtime_event("TELEOP", "WS", f"MANUAL {cmd}", 200, lat)
+                    elif action == "SET_TARGET":
+                        p = msg.get("prompt", "")
+                        if p:
+                            ctrl.set_chase_prompt(p)
+                            lat = (time.perf_counter() - t0) * 1000.0
+                            log_runtime_event("VLM", "WS", f'SET_TARGET "{p}"', 200, lat)
+                    elif action == "SET_VIEW":
+                        v = msg.get("view", "TPP").upper()
+                        ctrl.set_view_mode(v)
+                        lat = (time.perf_counter() - t0) * 1000.0
+                        log_runtime_event("VIEW", "WS", f"SET_VIEW {v}", 200, lat)
+                    elif action == "RESET":
+                        ctrl.reset_teleport()
+                        lat = (time.perf_counter() - t0) * 1000.0
+                        log_runtime_event("RESET", "WS", "RESET (0,0)", 200, lat)
+                except asyncio.TimeoutError:
+                    pass
+
+                # 2. Push real-time telemetry packet to client
+                telemetry = ctrl.get_telemetry()
+                await websocket.send_json(telemetry)
+        except (WebSocketDisconnect, Exception):
+            ws_manager.disconnect(websocket)
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 3. Full-Bleed GTA-Style Mission HUD (Glassmorphism / HTML5 / CSS3 / Vanilla JS)
@@ -1838,61 +1959,177 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 </html>
 """
 
-@api.get("/", response_class=HTMLResponse)
-def index_root():
-    """Serves the full-bleed GTA HUD directly at the root."""
-    return HTMLResponse(content=DASHBOARD_HTML)
+if _WEB_FRAMEWORK_AVAILABLE:
+    @api.get("/", response_class=HTMLResponse)
+    def index_root():
+        """Serves the full-bleed GTA HUD directly at the root."""
+        return HTMLResponse(content=DASHBOARD_HTML)
 
-@api.get("/dashboard", response_class=HTMLResponse)
-def get_dashboard():
-    """Compatible alias route for /dashboard."""
-    return HTMLResponse(content=DASHBOARD_HTML)
+    @api.get("/dashboard", response_class=HTMLResponse)
+    def get_dashboard():
+        """Compatible alias route for /dashboard."""
+        return HTMLResponse(content=DASHBOARD_HTML)
 
-@api.get("/landing", response_class=HTMLResponse)
-def get_landing_page():
-    """Serves the oversized hacker terminal landing page and engineering manifesto."""
-    landing_path = os.path.join(os.path.dirname(__file__), "docs", "index.html")
-    if os.path.exists(landing_path):
-        with open(landing_path, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read())
-    return HTMLResponse(content="<h1>Landing page not found in docs/index.html</h1>", status_code=404)
+    @api.get("/landing")
+    def get_landing_page():
+        """Serves local docs/index.html if present; otherwise redirects cleanly to Vercel manifesto."""
+        landing_path = os.path.join(os.path.dirname(__file__), "docs", "index.html")
+        if os.path.exists(landing_path):
+            with open(landing_path, "r", encoding="utf-8") as f:
+                return HTMLResponse(content=f.read())
+        return RedirectResponse(url=VERCEL_MANIFESTO_URL, status_code=307)
 
-@api.get("/rover_demo.mp4")
-def get_rover_demo_video():
-    mp4_path = os.path.join(os.path.dirname(__file__), "docs", "rover_demo.mp4")
-    if os.path.exists(mp4_path):
-        return FileResponse(mp4_path, media_type="video/mp4")
-    return JSONResponse({"error": "Video not found"}, status_code=404)
+    @api.get("/rover_demo.mp4")
+    def get_rover_demo_video():
+        mp4_path = os.path.join(os.path.dirname(__file__), "docs", "rover_demo.mp4")
+        if os.path.exists(mp4_path):
+            return FileResponse(mp4_path, media_type="video/mp4")
+        return JSONResponse({"error": "Video not found"}, status_code=404)
 
-@api.get("/hud_telemetry.png")
-def get_hud_telemetry_image():
-    png_path = os.path.join(os.path.dirname(__file__), "docs", "hud_telemetry.png")
-    if os.path.exists(png_path):
-        return FileResponse(png_path, media_type="image/png")
-    return JSONResponse({"error": "Image not found"}, status_code=404)
+    @api.get("/hud_telemetry.png")
+    def get_hud_telemetry_image():
+        png_path = os.path.join(os.path.dirname(__file__), "docs", "hud_telemetry.png")
+        if os.path.exists(png_path):
+            return FileResponse(png_path, media_type="image/png")
+        return JSONResponse({"error": "Image not found"}, status_code=404)
 
-@api.get("/laserflow-reveal.png")
-def get_laserflow_reveal_image():
-    reveal_path = os.path.join(os.path.dirname(__file__), "docs", "laserflow-reveal.png")
-    if os.path.exists(reveal_path):
-        return FileResponse(reveal_path, media_type="image/png")
-    return JSONResponse({"error": "Reveal image not found"}, status_code=404)
+    @api.get("/laserflow-reveal.png")
+    def get_laserflow_reveal_image():
+        reveal_path = os.path.join(os.path.dirname(__file__), "docs", "laserflow-reveal.png")
+        if os.path.exists(reveal_path):
+            return FileResponse(reveal_path, media_type="image/png")
+        return JSONResponse({"error": "Reveal image not found"}, status_code=404)
 
-# Mount docs directory for static assets
-docs_dir = os.path.join(os.path.dirname(__file__), "docs")
-if os.path.exists(docs_dir):
-    api.mount("/docs", StaticFiles(directory=docs_dir), name="docs")
-    media_dir = os.path.join(docs_dir, "media")
-    if os.path.exists(media_dir):
-        api.mount("/media", StaticFiles(directory=media_dir), name="media")
+    # Mount docs directory for static assets when running from a source checkout
+    docs_dir = os.path.join(os.path.dirname(__file__), "docs")
+    if os.path.exists(docs_dir):
+        api.mount("/docs", StaticFiles(directory=docs_dir), name="docs")
+        media_dir = os.path.join(docs_dir, "media")
+        if os.path.exists(media_dir):
+            api.mount("/media", StaticFiles(directory=media_dir), name="media")
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 4. Zero-Dependency ANSI-Colored Boxed Startup Dashboard & Evaluator Launcher
+# 4. Dynamic ANSI Console Banner, Platform Setup Alerts & Evaluator Launcher
 # ──────────────────────────────────────────────────────────────────────────────
-def print_dashboard(host: str = "127.0.0.1", port: int = PORT):
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+
+def _display_width(text: str) -> int:
+    """Computes approximate terminal column width stripping ANSI codes."""
+    plain = _ANSI_RE.sub("", text)
+    width = 0
+    for ch in plain:
+        code = ord(ch)
+        if code >= 0x1F300 or ch in ("🚀", "🍎", "⚡", "🍺", "🤖", "⚠", "🛑"):
+            width += 2
+        else:
+            width += 1
+    return width
+
+def _truncate_ansi(text: str, max_width: int) -> str:
+    """Truncates text with ANSI escapes so visible terminal columns stay <= max_width."""
+    if _display_width(text) <= max_width:
+        return text
+    out: List[str] = []
+    vis = 0
+    limit = max(1, max_width - 3)
+    i = 0
+    n = len(text)
+    while i < n:
+        if text[i] == "\x1b":
+            m = _ANSI_RE.match(text, i)
+            if m:
+                out.append(m.group(0))
+                i = m.end()
+                continue
+        ch = text[i]
+        cw = 2 if (ord(ch) >= 0x1F300 or ch in ("🚀", "🍎", "⚡", "🍺", "🤖", "⚠", "🛑")) else 1
+        if vis + cw > limit:
+            break
+        out.append(ch)
+        vis += cw
+        i += 1
+    return "".join(out) + "...\033[0m"
+
+def _box_row(content: str, inner_width: int = 76) -> str:
+    CYAN = "\033[36m"
+    RESET = "\033[0m"
+    safe = _truncate_ansi(content, inner_width)
+    vis_w = _display_width(safe)
+    pad = max(0, inner_width - vis_w)
+    return f"{CYAN}│{RESET} {safe}{' ' * pad} {CYAN}│{RESET}"
+
+def _format_display_path(path_str: str) -> str:
+    home_str = os.path.expanduser("~")
+    if path_str.startswith(home_str) and len(path_str) > len(home_str):
+        return "~" + path_str[len(home_str):]
+    return path_str
+
+def _wrap_text(text: str, width: int = 72) -> List[str]:
+    words = text.split(" ")
+    lines: List[str] = []
+    cur = ""
+    for w in words:
+        if not cur:
+            cur = w
+        elif len(cur) + 1 + len(w) <= width:
+            cur += " " + w
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines or [""]
+
+def print_macos_ml_setup_box(
+    missing_core: List[str],
+    missing_ml: List[str],
+    setup_cmd: str,
+    launched_tab: bool = False,
+):
+    """High-contrast macOS-only alert guiding the user through Homebrew Command 2 setup."""
+    if sys.platform != "darwin":
+        return
+
+    YELLOW = "\033[1;93m"
+    RED = "\033[1;31m"
+    GREEN = "\033[1;92m"
+    CYAN = "\033[36m"
+    BOLD = "\033[1m"
+    RESET = "\033[0m"
+
+    border_top = f"{YELLOW}╔══════════════════════════════════════════════════════════════════════════════╗{RESET}"
+    border_sep = f"{YELLOW}╠══════════════════════════════════════════════════════════════════════════════╣{RESET}"
+    border_bot = f"{YELLOW}╚══════════════════════════════════════════════════════════════════════════════╝{RESET}"
+
+    def yrow(content: str) -> str:
+        vis_w = _display_width(content)
+        pad = max(0, 76 - vis_w)
+        return f"{YELLOW}║{RESET} {content}{' ' * pad} {YELLOW}║{RESET}"
+
+    print(flush=True)
+    print(border_top, flush=True)
+    if missing_core:
+        print(yrow(f"{RED}MACOS HOMEBREW SETUP — COMMAND 2 REQUIRED BEFORE LAUNCH{RESET}"), flush=True)
+        print(yrow(f"Missing core packages: {', '.join(missing_core)}"), flush=True)
+    else:
+        print(yrow(f"{YELLOW}MACOS HOMEBREW OPTIONAL AI UPGRADE — RUNNING IN CORE 3D MODE{RESET}"), flush=True)
+        print(yrow(f"Missing neural packages: {', '.join(missing_ml)}"), flush=True)
+    print(border_sep, flush=True)
+    print(yrow(f"{BOLD}Open a new Terminal tab/window (Cmd + T) and run Command 2:{RESET}"), flush=True)
+    for chunk in _wrap_text(setup_cmd, width=74):
+        print(yrow(f"{GREEN}{chunk}{RESET}"), flush=True)
+    print(yrow(""), flush=True)
+    if launched_tab:
+        print(yrow(f"{CYAN}✔ Opened a new Terminal.app window/tab via osascript.{RESET}"), flush=True)
+    else:
+        print(yrow(f"Tip: run {BOLD}patrol-rover --open-setup{RESET} to launch Command 2 in a new Terminal tab."), flush=True)
+    print(border_bot, flush=True)
+    print(flush=True)
+
+def print_dashboard(host: str = "127.0.0.1", port: int = PORT, ctrl: Optional[Any] = None):
     """
-    Prints an exact zero-dependency ANSI-colored boxed startup dashboard
-    matching the sovereign edge terminal experience.
+    Prints a dynamic ANSI-colored diagnostic startup dashboard reflecting the real
+    host OS, hardware accelerator, OS cache directory, and discovered model weights.
     """
     CYAN = "\033[36m"
     B_CYAN = "\033[1;96m"
@@ -1900,121 +2137,199 @@ def print_dashboard(host: str = "127.0.0.1", port: int = PORT):
     GREEN = "\033[1;92m"
     YELLOW = "\033[1;93m"
     PURPLE = "\033[1;95m"
+    DIM = "\033[90m"
     RESET = "\033[0m"
 
-    # Command prompt line
-    print(f"\n{GREEN}gauravsrivastava1212@Gauravs-MacBook-Pro{RESET} \033[90m~ %\033[0m patrol-rover\n")
+    browser_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+    hud_url = f"http://{browser_host}:{port}"
+    ws_target = f"ws://{browser_host}:{port}/ws"
+    os_summary = f"{platform.system()} {platform.release()} ({platform.machine()})"
+    user_host = f"{getpass.getuser()}@{socket.gethostname()}"
 
-    ws_target = f"ws://{host}:{port}/ws"
-    if host == "127.0.0.1" and port == 7860:
-        ws_line = f"{CYAN}│{RESET} {GREEN}✔{RESET} Local WebSocket telemetry bridge bound to {PURPLE}{ws_target}{RESET}           {CYAN}│{RESET}"
+    print(f"\n{GREEN}{user_host}{RESET} {DIM}({os_summary}) • Python {platform.python_version()}{RESET}\n", flush=True)
+
+    if ctrl is None:
+        ctrl = get_controller()
+    perception = getattr(ctrl, "perception", None)
+    report = perception.get_asset_status_report() if perception else {}
+
+    accel_badge = getattr(ctrl.state, "neural_badge", "CPU")
+    cache_disp = _format_display_path(report.get("cache_dir", "N/A"))
+    missing_ml = report.get("missing_ml_packages", [])
+
+    if report.get("tuned_pt_present"):
+        pt_mb = report.get("tuned_pt_mb")
+        pt_path_disp = _format_display_path(report.get("tuned_pt_path", ""))
+        if len(pt_path_disp) > 30:
+            pt_path_disp = "..." + pt_path_disp[-27:]
+        yolo_line = f"{GREEN}✔{RESET} rover_yolo_tuned.pt {GREEN}PRESENT{RESET} ({pt_mb} MB) {DIM}{pt_path_disp}{RESET}"
+    elif report.get("tuned_onnx_present"):
+        onnx_mb = report.get("tuned_onnx_mb")
+        yolo_line = f"{GREEN}✔{RESET} rover_yolo_tuned.onnx {GREEN}PRESENT{RESET} ({onnx_mb} MB)"
+    elif not missing_ml:
+        base_disp = _format_display_path(report.get("base_yolo_path", ""))
+        if len(base_disp) > 36:
+            base_disp = "..." + base_disp[-33:]
+        state_tag = "cached" if report.get("base_yolo_present") else "cache download"
+        yolo_line = f"{YELLOW}!{RESET} rover_yolo_tuned.pt {YELLOW}ABSENT{RESET} -> {state_tag}: {DIM}{base_disp}{RESET}"
     else:
-        # Dynamic padding calculation for custom hosts/ports
-        base_len = len(f" ✔ Local WebSocket telemetry bridge bound to {ws_target}")
-        pad = max(1, 78 - base_len)
-        ws_line = f"{CYAN}│{RESET} {GREEN}✔{RESET} Local WebSocket telemetry bridge bound to {PURPLE}{ws_target}{RESET}" + (" " * pad) + f"{CYAN}│{RESET}"
+        yolo_line = f"{YELLOW}!{RESET} rover_yolo_tuned.pt {YELLOW}ABSENT{RESET} (geometric frustum fallback active)"
+
+    if report.get("clip_cache_present"):
+        clip_name = os.path.basename(report.get("clip_cache_path", "clip_semantic_cache.pkl"))
+        clip_line = f"{GREEN}✔{RESET} {clip_name} {GREEN}PRESENT{RESET} (sub-ms semantic vectors loaded)"
+    elif "transformers" not in missing_ml and "torch" not in missing_ml:
+        clip_line = f"{YELLOW}!{RESET} clip_semantic_cache.pkl {YELLOW}ABSENT{RESET} -> Live CLIP ViT-B/32 + lexical"
+    else:
+        clip_line = f"{YELLOW}!{RESET} clip_semantic_cache.pkl {YELLOW}ABSENT{RESET} -> multi-token lexical resolver"
+
+    ml_line = (
+        f"{GREEN}✔{RESET} Neural Stack: {GREEN}READY{RESET} (torch, ultralytics, transformers)"
+        if not missing_ml
+        else f"{YELLOW}!{RESET} Neural Stack: {YELLOW}PARTIAL{RESET} (missing: {', '.join(missing_ml)})"
+    )
+
+    docs_present = os.path.exists(os.path.join(os.path.dirname(__file__), "docs", "index.html"))
+    manifesto_note = f"{hud_url}/landing (local docs)" if docs_present else f"{hud_url}/landing -> Vercel"
 
     lines = [
         f"{CYAN}╭──────────────────────────────────────────────────────────────────────────────╮{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
+        _box_row(""),
         f"{CYAN}│{RESET}{BLUE}       ___   __  __ ______  ___   _  __ ___   __  __ ___   __  __  ____       {RESET}{CYAN}│{RESET}",
         f"{CYAN}│{RESET}{BLUE}      / _ | / / / //_  __/ / _ \\ / |/ // _ \\ /  |/ // _ \\ / / / / / __/       {RESET}{CYAN}│{RESET}",
         f"{CYAN}│{RESET}{BLUE}     / __ |/ /_/ /  / /   / // //    // // // /|_/ // // / /_/ / _\\ \\         {RESET}{CYAN}│{RESET}",
         f"{CYAN}│{RESET}{BLUE}    /_/ |_|\\____/  /_/    \\___//_/|_/ \\___//_/  /_/ \\___/ \\____/ /___/        {RESET}{CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}          {B_CYAN}P A T R O L   R O V E R   |   S O V E R E I G N   E D G E{RESET}           {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
+        _box_row(""),
+        _box_row(f"         {B_CYAN}P A T R O L   R O V E R   |   S O V E R E I G N   E D G E{RESET}"),
+        _box_row(""),
         f"{CYAN}├──────────────────────────────────────────────────────────────────────────────┤{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} Auto-updating Homebrew...                                                {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} Auto-updated Homebrew!                                                   {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} Updated 1 tap (homebrew/core).                                               {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} {YELLOW}Caveats{RESET}                                                                  {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} Autonomous Patrol Rover runs 100% locally on sovereign edge silicon.         {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} Zero cloud virtualization. Zero 429 rate limits. 60 FPS rigid-body sync.     {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} Checking host silicon accelerator...                                     {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {GREEN}✔{RESET} Detected host silicon engine: {GREEN}Apple Metal Performance Shaders (MPS){RESET}        {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} Pouring OpenAI CLIP Semantic Cache... 🍺                                 {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {GREEN}✔{RESET} Loaded 6 class zero-shot embeddings from {YELLOW}./models{RESET} {GREEN}(100% verified){RESET}          {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} Pouring YOLOv8 Tensor Core weights... 🍺                                 {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {GREEN}✔{RESET} Loaded tuned neural weights: {YELLOW}rover_yolo_tuned.pt{RESET} ({YELLOW}6.18 MB{RESET}, MPS)            {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {BLUE}==>{RESET} Initializing 60 FPS Rigid-Body Physics & Zero-Latency IPC Engine... 🚀   {CYAN}│{RESET}",
-        ws_line,
-        f"{CYAN}│{RESET} {GREEN}✔{RESET} GTA 3rd-Person Chase Engine calibrated (1280x720 HD @ 30 FPS)              {CYAN}│{RESET}",
-        f"{CYAN}│{RESET} {GREEN}✔{RESET} Solid PBR Laboratory Arena & Military Gunmetal Chassis initialized         {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}                                                                              {CYAN}│{RESET}",
-        f"{CYAN}├──────────────────────────────────────────────────────────────────────────────┤{RESET}",
-        f"{CYAN}│{RESET}  🚀 {PURPLE}[MISSION]{RESET} GET / {GREEN}✔ 200 OK{RESET}                                                 {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}  🧭 {BLUE}[MODE]{RESET} WS SET_MODE MANUAL {GREEN}✔ 200 OK{RESET}                                       {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}  🧭 {BLUE}[MODE]{RESET} POST /set_mode/MANUAL {GREEN}✔ 200 OK{RESET}                                    {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}  🧭 {BLUE}[MODE]{RESET} WS SET_MODE MANUAL {GREEN}✔ 200 OK{RESET}                                       {CYAN}│{RESET}",
-        f"{CYAN}│{RESET}  🕹️ {YELLOW}[TELEOP]{RESET} WS MANUAL BACKWARD {GREEN}✔ 200 OK{RESET}                                     {CYAN}│{RESET}",
-        f"{CYAN}╰──────────────────────────────────────────────────────────────────────────────╯{RESET}"
+        _box_row(f"{BLUE}==>{RESET} Host Environment & Accelerator"),
+        _box_row(f"{GREEN}✔{RESET} Platform: {os_summary}"),
+        _box_row(f"{GREEN}✔{RESET} Compute:  {accel_badge}"),
+        _box_row(f"{GREEN}✔{RESET} Cache:    {DIM}{cache_disp}{RESET}"),
+        _box_row(""),
+        _box_row(f"{BLUE}==>{RESET} Perception Weights & Libraries"),
+        _box_row(ml_line),
+        _box_row(yolo_line),
+        _box_row(clip_line),
+        _box_row(""),
+        _box_row(f"{BLUE}==>{RESET} Mission Control Server Endpoints"),
+        _box_row(f"{GREEN}✔{RESET} HUD Deck:  {PURPLE}{hud_url}{RESET}"),
+        _box_row(f"{GREEN}✔{RESET} WebSocket: {PURPLE}{ws_target}{RESET}"),
+        _box_row(f"{GREEN}✔{RESET} Manifesto: {DIM}{manifesto_note}{RESET}"),
+        _box_row(""),
+        f"{CYAN}╰──────────────────────────────────────────────────────────────────────────────╯{RESET}",
     ]
 
     for line in lines:
-        print(line)
-    print()
+        print(line, flush=True)
+    print(f"  {DIM}Timestamp    Category      Method   Endpoint / Event                     Status     Latency{RESET}", flush=True)
+    print(f"  {DIM}─────────────────────────────────────────────────────────────────────────────────────────────{RESET}", flush=True)
 
 print_homebrew_boot_banner = print_dashboard
 
+def _build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Autonomous Patrol Rover — AI Vision Mission Control & 3D GTA HUD",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+    )
+    parser.add_argument("--host", default="127.0.0.1", help="Host address to bind server")
+    parser.add_argument("--port", type=int, default=PORT, help="Port to run web server on")
+    parser.add_argument("--no-open", action="store_true", help="Do not automatically open default web browser")
+    parser.add_argument(
+        "--open-setup",
+        action="store_true",
+        help="(macOS only) Open a new Terminal.app tab with the ML setup command and exit" if sys.platform == "darwin" else argparse.SUPPRESS,
+    )
+    return parser
+
 def main():
-    """1-Command Entrypoint for local execution via `uvx patrol-rover` or direct python."""
+    """Universal CLI entrypoint (`patrol-rover` via uvx / uv tool / pip / Homebrew)."""
+    configure_stdio()
+
+    # Parse CLI arguments FIRST so `--help` exits cleanly with zero side effects or thread spawns.
+    parser = _build_arg_parser()
+    args = parser.parse_args()
+
     # Enforce strict warning & logger suppression
     warnings.filterwarnings("ignore")
     for _log in ("uvicorn", "uvicorn.error", "uvicorn.access", "transformers", "ultralytics", "torch"):
         logging.getLogger(_log).setLevel(logging.WARNING)
 
-    parser = argparse.ArgumentParser(
-        description="Autonomous AI Vision Patrol Rover Mission Control & GTA HUD",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
-    )
-    parser.add_argument("--host", default="127.0.0.1", help="Host address to bind server")
-    parser.add_argument("--port", type=int, default=PORT, help="Port to run web server on")
-    parser.add_argument("--no-open", action="store_true", help="Do not automatically open browser")
-    args = parser.parse_args()
+    deps = check_runtime_dependencies()
+    missing_core = deps["missing_core"]
+    missing_ml = deps["missing_ml"]
 
-    # Print zero-dependency ANSI boxed dashboard
-    print_dashboard(args.host, args.port)
+    if args.open_setup:
+        if sys.platform != "darwin":
+            print("`--open-setup` is a macOS Terminal helper. Use `uvx` or `pip install` on this OS.", flush=True)
+            sys.exit(0)
+        setup_cmd = build_setup_command(include_core=bool(missing_core))
+        opened = open_macos_terminal_tab(setup_cmd)
+        print_macos_ml_setup_box(missing_core, missing_ml or ["torch", "ultralytics", "transformers"], setup_cmd, launched_tab=opened)
+        sys.exit(0 if opened or not missing_core else 1)
 
-    # Automatically launch mission control in evaluator's browser once fully ready
+    if missing_core or not _WEB_FRAMEWORK_AVAILABLE:
+        if sys.platform == "darwin":
+            setup_cmd = build_setup_command(include_core=True)
+            print_macos_ml_setup_box(missing_core or ["fastapi", "uvicorn"], missing_ml, setup_cmd)
+        else:
+            setup_cmd = build_setup_command(include_core=True)
+            print(f"\nMissing runtime packages: {', '.join(missing_core)}", flush=True)
+            print(f"Install with:\n  {setup_cmd}\n", flush=True)
+            print(f"Or run zero-setup via uv:\n  uvx --from git+{GITHUB_REPO_URL} patrol-rover\n", flush=True)
+        sys.exit(1)
+
+    # Start controller explicitly after CLI parsing
+    ctrl = get_controller()
+
+    # Print dynamic terminal diagnostic banner
+    print_dashboard(args.host, args.port, ctrl=ctrl)
+
+    # On macOS only, surface high-contrast Command 2 alert if heavy ML libs are missing
+    if sys.platform == "darwin" and missing_ml:
+        setup_cmd = build_setup_command(include_core=False)
+        print_macos_ml_setup_box(missing_core, missing_ml, setup_cmd, launched_tab=False)
+
+    # Start default OS browser opener once the server socket binds and responds
     if not args.no_open:
         def _open():
-            start_t = time.time()
-            url = f"http://{args.host}:{args.port}"
+            browser_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
+            url = f"http://{browser_host}:{args.port}"
+            deadline = time.time() + 10.0
+            connected = False
 
-            # 1. Wait for server socket bind (up to 4.0s)
-            while time.time() - start_t < 4.0:
+            while time.time() < deadline:
                 try:
-                    with socket.create_connection((args.host, args.port), timeout=0.2):
+                    with socket.create_connection((browser_host, args.port), timeout=0.25):
+                        connected = True
                         break
                 except (OSError, ConnectionRefusedError):
                     time.sleep(0.1)
 
-            # 2. Wait for neural perception model loader & initial frame readiness (up to 5.0s max fallback)
-            while time.time() - start_t < 5.0:
-                models_ready = getattr(getattr(controller, "perception", None), "is_loaded", True)
-                frame_ready = len(getattr(controller, "latest_rgb", b"")) > 1024
-                if models_ready and frame_ready:
+            if not connected:
+                return
+
+            # Ensure initial 3D viewport buffer is encoded before browser hits /video_feed
+            frame_deadline = time.time() + 2.0
+            while time.time() < frame_deadline:
+                if len(getattr(ctrl, "latest_rgb", b"")) > 1024:
                     break
-                time.sleep(0.1)
+                time.sleep(0.05)
 
             try:
-                webbrowser.open(url)
+                webbrowser.open(url, new=1, autoraise=True)
             except Exception:
                 pass
+
         threading.Thread(target=_open, daemon=True).start()
 
+    import uvicorn
     try:
         uvicorn.run(api, host=args.host, port=args.port, reload=False, log_level="warning", access_log=False)
     except KeyboardInterrupt:
-        print("\n🛑 Shutting down rover controller cleanly...")
-        controller.stop()
+        print("\nShutting down rover controller cleanly...", flush=True)
+        ctrl.stop()
 
 if __name__ == "__main__":
     main()

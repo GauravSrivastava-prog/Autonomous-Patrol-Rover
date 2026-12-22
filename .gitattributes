@@ -1,0 +1,30 @@
+# Release tarball hygiene (`git archive` / GitHub release archives)
+# Excludes non-runtime websites, synthetic datasets, Webots world assets, training scripts, and docs.
+docs/ export-ignore
+synthetic_data/ export-ignore
+worlds/ export-ignore
+textures/ export-ignore
+controllers/ export-ignore
+ml_pipeline/ export-ignore
+.venv/ export-ignore
+yolov8n.pt export-ignore
+*.md export-ignore
+README.md -export-ignore
+
+# Exclude local editor, container, presentation, and helper files from release tarballs
+.agent/ export-ignore
+.vscode/ export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+.DS_Store export-ignore
+scratch/ export-ignore
+Dockerfile export-ignore
+packages.txt export-ignore
+vercel.json export-ignore
+run_demo.sh export-ignore
+laserflow-reveal.png export-ignore
+webots_project_guide.html export-ignore
+PROJECT_ARCHITECTURE_PRESENTATION.html export-ignore
+PROJECT_ARCHITECTURE_EXPLAINER.tex export-ignore
+Formula/ export-ignore
+uv.lock export-ignore

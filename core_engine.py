@@ -23,6 +23,8 @@ import os
 import sys
 import logging
 import warnings
+import importlib.util
+import tempfile
 
 # Suppress runtime warnings and noisy library loggers
 warnings.filterwarnings("ignore")
@@ -37,9 +39,6 @@ for _log in ("transformers", "ultralytics", "torch"):
 logger = logging.getLogger("patrol_rover.core_engine")
 logger.setLevel(logging.WARNING)
 
-# Direct Ultralytics config to /tmp to prevent sandbox permission warnings
-os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/ultralytics")
-
 import time
 import math
 import json
@@ -52,18 +51,94 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple, Optional, Any
 
+def _is_writable_dir(path: Path) -> bool:
+    """Checks or creates a writable directory cleanly without raising."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write_probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except Exception:
+        return False
+
+def get_app_cache_dir() -> Path:
+    """
+    Returns an OS-native writable cache directory (never writes to user CWD):
+      - macOS:   ~/Library/Caches/patrol-rover
+      - Windows: %LOCALAPPDATA%\\patrol-rover
+      - Linux:   ~/.cache/patrol-rover
+    Falls back to the system temp directory if user home cache is read-only/sandboxed.
+    """
+    override = os.environ.get("PATROL_ROVER_CACHE_DIR", "").strip()
+    if override:
+        custom = Path(override).expanduser()
+        if _is_writable_dir(custom):
+            return custom
+
+    if sys.platform == "darwin":
+        primary = Path.home() / "Library" / "Caches" / "patrol-rover"
+    elif os.name == "nt" or sys.platform.startswith("win"):
+        local_app = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        primary = Path(local_app) / "patrol-rover"
+    else:
+        xdg_cache = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+        primary = Path(xdg_cache) / "patrol-rover"
+
+    if _is_writable_dir(primary):
+        return primary
+
+    fallback = Path(tempfile.gettempdir()) / "patrol-rover"
+    _is_writable_dir(fallback)
+    return fallback
+
+CACHE_DIR = get_app_cache_dir()
+# Direct Ultralytics config/settings to OS cache directory instead of /tmp or user CWD
+os.environ.setdefault("YOLO_CONFIG_DIR", str(CACHE_DIR))
+os.environ.setdefault("YOLO_VERBOSE", "False")
+
 import cv2
 import numpy as np
-import torch
+
+try:
+    import torch
+except ImportError:
+    torch = None
+
+def get_ml_availability() -> Dict[str, Any]:
+    """Reports installed optional/heavy neural inference libraries without slow imports."""
+    has_torch = torch is not None
+    has_ultralytics = importlib.util.find_spec("ultralytics") is not None
+    has_transformers = importlib.util.find_spec("transformers") is not None
+    has_onnxruntime = importlib.util.find_spec("onnxruntime") is not None
+    missing_ml = [
+        pkg for pkg, present in (
+            ("torch", has_torch),
+            ("ultralytics", has_ultralytics),
+            ("transformers", has_transformers),
+        )
+        if not present
+    ]
+    return {
+        "torch": has_torch,
+        "ultralytics": has_ultralytics,
+        "transformers": has_transformers,
+        "onnxruntime": has_onnxruntime,
+        "missing_ml": missing_ml,
+        "full_ml_ready": len(missing_ml) == 0,
+    }
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 1. Hardware Detection & Device Pinning (Apple MPS / CUDA / CPU)
 # ──────────────────────────────────────────────────────────────────────────────
 def detect_hardware_device() -> Tuple[str, str]:
     """Detects available acceleration hardware and returns (torch_device, display_badge)."""
-    if torch.backends.mps.is_available():
+    if torch is None:
+        return "cpu", "⚡ MULTI-CORE CPU (CORE MODE)"
+    mps_backend = getattr(torch.backends, "mps", None)
+    if mps_backend is not None and mps_backend.is_available():
         return "mps", "🍎 APPLE MPS ACCELERATED"
-    elif torch.cuda.is_available():
+    if torch.cuda.is_available():
         name = torch.cuda.get_device_name(0)
         return "cuda", f"🚀 CUDA: {name}"
     return "cpu", "⚡ MULTI-CORE CPU"
@@ -222,6 +297,7 @@ class RobotState:
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
 ML_MODELS_DIR = BASE_DIR / "ml_pipeline" / "models"
+CACHE_MODELS_DIR = CACHE_DIR / "models"
 
 def _is_valid_file(path: Path, min_bytes: int = 512) -> bool:
     """Verifies file existence, readability, and non-empty status."""
@@ -230,24 +306,116 @@ def _is_valid_file(path: Path, min_bytes: int = 512) -> bool:
     except Exception:
         return False
 
+def _first_valid_file(candidates: List[Path], min_bytes: int = 512) -> Optional[Path]:
+    """Returns the first readable, non-empty candidate path."""
+    for p in candidates:
+        if _is_valid_file(p, min_bytes=min_bytes):
+            return p
+    return None
+
 class MultimodalPerceptionEngine:
     """
     Hardware-accelerated neural perception loader with Cloud-to-Edge tensor remapping:
+    - Resolves weights across package models/ and OS-native writable cache directories (never CWD).
     - Deserializes CUDA checkpoints to Apple MPS / CPU using safe map_location.
-    - Seamlessly falls back to ONNX (rover_yolo_tuned.onnx) or baseline yolov8n.pt.
-    - Handles cross-platform pickle deserialization for clip_semantic_cache.pkl.
-    - Runs sub-millisecond CLIP open-vocabulary cosine similarity queries.
+    - Seamlessly falls back to ONNX (rover_yolo_tuned.onnx), cached yolov8n.pt, or geometric mode.
+    - Handles cross-platform deserialization for clip_semantic_cache.pkl/.json.
     """
     def __init__(self, device: str = NEURAL_DEVICE):
         self.device = device
+        self.cache_dir = CACHE_DIR
         self.yolo_model = None
-        self.yolo_source = "STANDBY"
+        self.yolo_source = "INITIALIZING"
         self.clip_model = None
         self.clip_processor = None
         self.semantic_cache = None
-        self.cache_source = "STANDBY"
+        self.cache_source = "INITIALIZING"
         self.is_loaded = False
+
+        self.ml_availability = get_ml_availability()
+        self.missing_ml_packages: List[str] = list(self.ml_availability["missing_ml"])
+        self.tuned_pt_path: Optional[Path] = None
+        self.tuned_onnx_path: Optional[Path] = None
+        self.base_yolo_path: Optional[Path] = None
+        self.base_yolo_target: Path = self.cache_dir / "yolov8n.pt"
+        self.clip_cache_path: Optional[Path] = None
+
+        self.discover_assets()
         self._init_models()
+
+    def discover_assets(self) -> Dict[str, Any]:
+        """Synchronously inspects available ML libraries, tuned weights, and semantic caches."""
+        self.cache_candidates = [
+            MODELS_DIR / "clip_semantic_cache.pkl",
+            MODELS_DIR / "clip_semantic_cache.json",
+            CACHE_MODELS_DIR / "clip_semantic_cache.pkl",
+            CACHE_MODELS_DIR / "clip_semantic_cache.json",
+            self.cache_dir / "clip_semantic_cache.pkl",
+            self.cache_dir / "clip_semantic_cache.json",
+            ML_MODELS_DIR / "clip_semantic_cache.pkl",
+            ML_MODELS_DIR / "clip_semantic_cache.json",
+        ]
+        self.pt_candidates = [
+            MODELS_DIR / "rover_yolo_tuned.pt",
+            CACHE_MODELS_DIR / "rover_yolo_tuned.pt",
+            self.cache_dir / "rover_yolo_tuned.pt",
+            BASE_DIR / "ml_pipeline" / "runs" / "train" / "rover_yolo_run" / "weights" / "best.pt",
+        ]
+        self.onnx_candidates = [
+            MODELS_DIR / "rover_yolo_tuned.onnx",
+            CACHE_MODELS_DIR / "rover_yolo_tuned.onnx",
+            self.cache_dir / "rover_yolo_tuned.onnx",
+            BASE_DIR / "ml_pipeline" / "runs" / "train" / "rover_yolo_run" / "weights" / "best.onnx",
+        ]
+        self.base_yolo_candidates = [
+            MODELS_DIR / "yolov8n.pt",
+            BASE_DIR / "yolov8n.pt",
+            CACHE_MODELS_DIR / "yolov8n.pt",
+            self.base_yolo_target,
+        ]
+
+        self.clip_cache_path = _first_valid_file(self.cache_candidates, min_bytes=64)
+        self.tuned_pt_path = _first_valid_file(self.pt_candidates, min_bytes=1024 * 100)
+        self.tuned_onnx_path = _first_valid_file(self.onnx_candidates, min_bytes=1024 * 100)
+        self.base_yolo_path = _first_valid_file(self.base_yolo_candidates, min_bytes=1024 * 100)
+
+        if self.clip_cache_path is None:
+            self.cache_source = "ABSENT (Live CLIP/Lexical)"
+        if self.tuned_pt_path is None and self.tuned_onnx_path is None:
+            if not self.missing_ml_packages:
+                self.yolo_source = "LOADING (yolov8n cache)"
+            else:
+                self.yolo_source = "GEOMETRIC_FALLBACK"
+
+        return self.get_asset_status_report()
+
+    def get_asset_status_report(self) -> Dict[str, Any]:
+        """Returns a structured diagnostic report of weights, cache paths, and ML dependencies."""
+        pt_mb = (
+            round(self.tuned_pt_path.stat().st_size / (1024 * 1024), 2)
+            if self.tuned_pt_path is not None and self.tuned_pt_path.exists()
+            else None
+        )
+        onnx_mb = (
+            round(self.tuned_onnx_path.stat().st_size / (1024 * 1024), 2)
+            if self.tuned_onnx_path is not None and self.tuned_onnx_path.exists()
+            else None
+        )
+        return {
+            "cache_dir": str(self.cache_dir),
+            "ml_availability": dict(self.ml_availability),
+            "missing_ml_packages": list(self.missing_ml_packages),
+            "tuned_pt_present": self.tuned_pt_path is not None,
+            "tuned_pt_path": str(self.tuned_pt_path) if self.tuned_pt_path else None,
+            "tuned_pt_mb": pt_mb,
+            "tuned_onnx_present": self.tuned_onnx_path is not None,
+            "tuned_onnx_path": str(self.tuned_onnx_path) if self.tuned_onnx_path else None,
+            "tuned_onnx_mb": onnx_mb,
+            "base_yolo_present": self.base_yolo_path is not None,
+            "base_yolo_path": str(self.base_yolo_path or self.base_yolo_target),
+            "clip_cache_present": self.clip_cache_path is not None,
+            "clip_cache_path": str(self.clip_cache_path) if self.clip_cache_path else None,
+        }
 
     def _init_models(self):
         """Asynchronously attempts to load YOLOv8 and CLIP with safe cross-platform remapping."""
@@ -255,23 +423,20 @@ class MultimodalPerceptionEngine:
             # ──────────────────────────────────────────────────────────────
             # 1. Load CLIP Semantic Cache (.pkl or .json) with CUDA-safe remap
             # ──────────────────────────────────────────────────────────────
-            cache_candidates = [
-                MODELS_DIR / "clip_semantic_cache.pkl",
-                MODELS_DIR / "clip_semantic_cache.json",
-                ML_MODELS_DIR / "clip_semantic_cache.pkl",
-                ML_MODELS_DIR / "clip_semantic_cache.json",
-            ]
-
-            for cp in cache_candidates:
+            for cp in self.cache_candidates:
                 if not _is_valid_file(cp, min_bytes=64):
                     continue
                 try:
                     raw_cache = None
                     if cp.suffix.lower() == ".pkl":
                         # CRUCIAL: torch.load with map_location='cpu' prevents crash if Colab pickled CUDA tensors!
-                        try:
-                            raw_cache = torch.load(cp, map_location="cpu", weights_only=False)
-                        except Exception:
+                        if torch is not None:
+                            try:
+                                raw_cache = torch.load(cp, map_location="cpu", weights_only=False)
+                            except Exception:
+                                with open(cp, "rb") as f:
+                                    raw_cache = pickle.load(f)
+                        else:
                             with open(cp, "rb") as f:
                                 raw_cache = pickle.load(f)
                     elif cp.suffix.lower() == ".json":
@@ -286,7 +451,7 @@ class MultimodalPerceptionEngine:
                             for k, v in data_dict.items():
                                 if isinstance(v, (list, tuple)):
                                     vec = np.array(v, dtype=np.float32)
-                                elif isinstance(v, torch.Tensor):
+                                elif torch is not None and isinstance(v, torch.Tensor):
                                     vec = v.detach().cpu().numpy().astype(np.float32).flatten()
                                 elif isinstance(v, np.ndarray):
                                     vec = v.astype(np.float32).flatten()
@@ -306,58 +471,63 @@ class MultimodalPerceptionEngine:
                     logger.debug(f"Failed to load {cp}: {cache_err}")
 
             # ──────────────────────────────────────────────────────────────
-            # 2. Load YOLOv8 Detector (PyTorch map_location MPS/CPU -> ONNX -> Base)
+            # 2. Load YOLOv8 Detector (PyTorch map_location -> ONNX -> OS Cache Base)
             # ──────────────────────────────────────────────────────────────
-            pt_candidates = [
-                MODELS_DIR / "rover_yolo_tuned.pt",
-                BASE_DIR / "ml_pipeline" / "runs" / "train" / "rover_yolo_run" / "weights" / "best.pt",
-            ]
-            onnx_candidates = [
-                MODELS_DIR / "rover_yolo_tuned.onnx",
-                BASE_DIR / "ml_pipeline" / "runs" / "train" / "rover_yolo_run" / "weights" / "best.onnx",
-            ]
+            has_ultralytics = self.ml_availability.get("ultralytics", False)
+            has_torch = torch is not None
 
-            # Priority A: Tuned PyTorch Weights (.pt) with explicit CUDA->MPS/CPU deserialization
-            for pt_path in pt_candidates:
-                if not _is_valid_file(pt_path, min_bytes=1024 * 100):
-                    continue
+            if has_ultralytics:
                 try:
-                    size_mb = pt_path.stat().st_size / (1024 * 1024)
-                    logger.debug(f"Found tuned YOLO checkpoint: {pt_path} ({size_mb:.2f} MB)")
-                    from ultralytics import YOLO
+                    import ultralytics
+                    ultralytics.settings.update({
+                        "weights_dir": str(self.cache_dir / "weights"),
+                        "runs_dir": str(self.cache_dir / "runs"),
+                    })
+                except Exception:
+                    pass
 
-                    # Safe pre-check: verify deserialization without CUDA hardware crash
+            # Priority A: Tuned PyTorch Weights (.pt) with explicit CUDA->MPS/CPU/CUDA deserialization
+            if has_torch and has_ultralytics:
+                for pt_path in self.pt_candidates:
+                    if not _is_valid_file(pt_path, min_bytes=1024 * 100):
+                        continue
                     try:
-                        _ = torch.load(pt_path, map_location="cpu", weights_only=False)
-                    except Exception as torch_load_err:
-                        logger.debug(f"Pre-flight torch.load warning: {torch_load_err}")
+                        size_mb = pt_path.stat().st_size / (1024 * 1024)
+                        logger.debug(f"Found tuned YOLO checkpoint: {pt_path} ({size_mb:.2f} MB)")
+                        from ultralytics import YOLO
 
-                    yolo = YOLO(str(pt_path))
-                    # Map to Apple Silicon Metal (MPS) or CPU
-                    model_dev = "cpu"
-                    if self.device == "mps" and torch.backends.mps.is_available():
+                        # Safe pre-check: verify deserialization without CUDA hardware crash
                         try:
-                            yolo.to("mps")
-                            model_dev = "mps"
-                        except Exception as mps_err:
-                            logger.debug(f"MPS pinning deferred ({mps_err}); executing on CPU")
+                            _ = torch.load(pt_path, map_location="cpu", weights_only=False)
+                        except Exception as torch_load_err:
+                            logger.debug(f"Pre-flight torch.load warning: {torch_load_err}")
+
+                        yolo = YOLO(str(pt_path))
+                        model_dev = "cpu"
+                        mps_backend = getattr(torch.backends, "mps", None)
+                        if self.device == "mps" and mps_backend is not None and mps_backend.is_available():
+                            try:
+                                yolo.to("mps")
+                                model_dev = "mps"
+                            except Exception as mps_err:
+                                logger.debug(f"MPS pinning deferred ({mps_err}); executing on CPU")
+                                yolo.to("cpu")
+                        elif self.device == "cuda" and torch.cuda.is_available():
+                            yolo.to("cuda")
+                            model_dev = "cuda"
+                        else:
                             yolo.to("cpu")
-                    elif self.device == "cuda" and torch.cuda.is_available():
-                        yolo.to("cuda")
-                        model_dev = "cuda"
-                    else:
-                        yolo.to("cpu")
 
-                    self.yolo_model = yolo
-                    self.yolo_source = f"TUNED_PT ({size_mb:.1f}MB, {model_dev.upper()})"
-                    logger.debug(f"Loaded YOLOv8 Tuned Model: {pt_path} on {model_dev.upper()}")
-                    break
-                except Exception as pt_err:
-                    logger.debug(f"PyTorch .pt load failed ({pt_path}): {pt_err}. Testing ONNX fallback...")
+                        self.yolo_model = yolo
+                        self.yolo_source = f"TUNED_PT ({size_mb:.1f}MB, {model_dev.upper()})"
+                        logger.debug(f"Loaded YOLOv8 Tuned Model: {pt_path} on {model_dev.upper()}")
+                        break
+                    except Exception as pt_err:
+                        logger.debug(f"PyTorch .pt load failed ({pt_path}): {pt_err}. Testing ONNX fallback...")
 
-            # Priority B: ONNX Runtime Fallback if .pt failed or absent
-            if self.yolo_model is None:
-                for onnx_path in onnx_candidates:
+            # Priority B: ONNX Runtime Fallback if .pt failed, absent, or PyTorch missing
+            if self.yolo_model is None and has_ultralytics and self.ml_availability.get("onnxruntime", False):
+                for onnx_path in self.onnx_candidates:
                     if not _is_valid_file(onnx_path, min_bytes=1024 * 100):
                         continue
                     try:
@@ -372,12 +542,15 @@ class MultimodalPerceptionEngine:
                     except Exception as onnx_err:
                         logger.debug(f"ONNX Runtime load failed ({onnx_path}): {onnx_err}")
 
-            # Priority C: Baseline yolov8n.pt Fallback
-            if self.yolo_model is None:
+            # Priority C: Baseline yolov8n.pt stored inside writable OS cache dir (NEVER CWD)
+            if self.yolo_model is None and has_torch and has_ultralytics:
                 try:
                     from ultralytics import YOLO
-                    yolo_base = YOLO("yolov8n.pt")
-                    if self.device == "mps" and torch.backends.mps.is_available():
+                    self.cache_dir.mkdir(parents=True, exist_ok=True)
+                    yolo_target = self.base_yolo_path or self.base_yolo_target
+                    yolo_base = YOLO(str(yolo_target))
+                    mps_backend = getattr(torch.backends, "mps", None)
+                    if self.device == "mps" and mps_backend is not None and mps_backend.is_available():
                         try:
                             yolo_base.to("mps")
                         except Exception:
@@ -387,27 +560,36 @@ class MultimodalPerceptionEngine:
                     else:
                         yolo_base.to("cpu")
                     self.yolo_model = yolo_base
-                    self.yolo_source = f"BASE_YOLOV8N ({self.device.upper()})"
-                    logger.debug(f"Loaded baseline yolov8n.pt on {self.device.upper()}")
+                    self.yolo_source = f"CACHE_YOLOV8N ({self.device.upper()})"
+                    logger.debug(f"Loaded baseline {yolo_target} on {self.device.upper()}")
                 except Exception as base_err:
                     logger.debug(f"Baseline YOLO deferred: {base_err}")
                     self.yolo_source = "GEOMETRIC_FALLBACK"
+            elif self.yolo_model is None:
+                self.yolo_source = "GEOMETRIC_FALLBACK"
 
             # ──────────────────────────────────────────────────────────────
             # 3. Load OpenAI CLIP Transformer Model (Asynchronous background)
             # ──────────────────────────────────────────────────────────────
-            try:
-                from transformers import CLIPModel, CLIPProcessor
+            if has_torch and self.ml_availability.get("transformers", False):
                 try:
-                    self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32", local_files_only=True).to(self.device)
-                    self.clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32", local_files_only=True)
-                except Exception:
-                    self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(self.device)
-                    self.clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
-                self.clip_model.eval()
-                logger.debug(f"Loaded OpenAI CLIP transformer on {self.device.upper()}")
-            except Exception as e:
-                logger.debug(f"OpenAI CLIP transformer deferred: {e}")
+                    from transformers import CLIPModel, CLIPProcessor
+                    try:
+                        self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32", local_files_only=True).to(self.device)
+                        self.clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32", local_files_only=True)
+                    except Exception:
+                        self.clip_model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(self.device)
+                        self.clip_processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+                    self.clip_model.eval()
+                    if self.semantic_cache is None:
+                        self.cache_source = "LIVE_CLIP (ViT-B/32)"
+                    logger.debug(f"Loaded OpenAI CLIP transformer on {self.device.upper()}")
+                except Exception as e:
+                    if self.semantic_cache is None:
+                        self.cache_source = "LEXICAL_RESOLVER"
+                    logger.debug(f"OpenAI CLIP transformer deferred: {e}")
+            elif self.semantic_cache is None:
+                self.cache_source = "LEXICAL_RESOLVER"
 
             self.is_loaded = True
 
@@ -431,7 +613,7 @@ class MultimodalPerceptionEngine:
 
         prompt_vec = None
         # Path 1: Live CLIP Text Embedding
-        if (self.clip_model is not None and self.clip_processor is not None):
+        if torch is not None and self.clip_model is not None and self.clip_processor is not None:
             try:
                 inputs = self.clip_processor(text=[clean_p], return_tensors="pt", padding=True).to(self.device)
                 with torch.no_grad():
@@ -719,7 +901,13 @@ class RobotController:
                 raw_detections = []
                 # Phase 2: YOLOv8 inference with strict thresholds (conf=0.55, iou=0.45)
                 if self.perception and self.perception.is_loaded and self.perception.yolo_model is not None:
-                    dev = "mps" if self.perception.device == "mps" and torch.backends.mps.is_available() else "cpu"
+                    mps_backend = getattr(torch.backends, "mps", None) if torch is not None else None
+                    if torch is not None and self.perception.device == "mps" and mps_backend is not None and mps_backend.is_available():
+                        dev = "mps"
+                    elif torch is not None and self.perception.device == "cuda" and torch.cuda.is_available():
+                        dev = "cuda"
+                    else:
+                        dev = "cpu"
                     try:
                         results = self.perception.yolo_model.predict(
                             small_img,

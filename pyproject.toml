@@ -12,25 +12,47 @@ license = { text = "MIT" }
 authors = [
     { name = "Gaurav Srivastava", email = "Gaurav.122467@stu.upes.ac.in" }
 ]
+keywords = ["robotics", "autonomous-navigation", "yolov8", "clip", "fastapi", "computer-vision", "mps", "cuda"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "fastapi>=0.110.0",
     "uvicorn[standard]>=0.28.0",
     "opencv-python-headless>=4.9.0.80",
-    "numpy>=1.26.0,<2.0.0",
+    "numpy>=1.26.0,<2.0.0; python_version < '3.13'",
+    "numpy>=2.0.0,<3.0.0; python_version >= '3.13'",
     "pillow>=10.2.0",
     "websockets>=12.0",
-    "torch",
-    "torchvision",
-    "ultralytics",
-    "transformers",
+    "torch>=2.0.0",
+    "torchvision>=0.15.0",
+    "ultralytics>=8.2.0",
+    "transformers>=4.40.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/GauravSrivastava-prog/Autonomous-Patrol-Rover"
+Repository = "https://github.com/GauravSrivastava-prog/Autonomous-Patrol-Rover"
+"Live Manifesto" = "https://autonomous-patrol-rover.vercel.app"
 
 [project.optional-dependencies]
 ai = [
     "torch>=2.0.0",
+    "torchvision>=0.15.0",
     "ultralytics>=8.2.0",
     "transformers>=4.40.0",
-    "onnxruntime>=1.17.0"
+    "onnxruntime>=1.17.0",
 ]
 
 [project.scripts]
@@ -38,3 +60,4 @@ patrol-rover = "app:main"
 
 [tool.setuptools]
 py-modules = ["app", "core_engine"]
+include-package-data = false
